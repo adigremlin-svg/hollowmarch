@@ -11,7 +11,7 @@ const TOUCH = {
   enable() {
     if (this.on) return; this.on = true; UI.touch = true; document.body.classList.add('touch'); G.keepLabels = true;
     try { if (GFX.el) GFX.apply(); onResize(); } catch (e) { }
-    const f = document.querySelector('#title .foot'); if (f) f.textContent = 'An original dark-fantasy action RPG, generated in your browser. On a phone: hold landscape, drag the left stick to move, tap enemies or the attack button to fight, tap the skill buttons to cast. Pinch to zoom.';
+    const f = document.querySelector('#title .foot'); if (f) f.textContent = 'An original dark-fantasy action RPG. On a phone: hold landscape, drag the left stick to move, tap enemies or the attack button to fight, tap the skill buttons to cast. Pinch to zoom.';
   },
   build() {
     const app = $('#app');
