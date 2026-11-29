@@ -9,31 +9,37 @@ async function cloudInit() {
   } catch (e) { console.warn('cloud save unavailable', e && e.message); CLOUD.status = 'off'; }
 }
 // any backend with get() -> {exists, data()} and set(obj) (Claude account db, or Google/Firebase on the web build)
+// v25: the whole hero roster is synced (gzip + base64 in field rz); older single-hero docs (field save) are merged in
+async function gzB64(str) { if (typeof CompressionStream === 'undefined') return null; const cs = new Blob([str]).stream().pipeThrough(new CompressionStream('gzip')); const buf = new Uint8Array(await new Response(cs).arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); return btoa(bin); }
+async function gunB64(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const ds = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip')); return await new Response(ds).text(); }
 async function cloudAttach(ref) {
   try {
     CLOUD.ref = ref; CLOUD.status = 'on'; CLOUD.last = '';
     const snap = await Promise.race([CLOUD.ref.get(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
-    if (!snap || !snap.exists) { if (lsGet(SAVE_KEY)) cloudPush(true); return; }
-    const d = snap.data() || {}, s = typeof d.save === 'string' ? d.save : null; if (!s) return; CLOUD.last = s;
-    let localT = 0; try { const l = lsGet(SAVE_KEY); localT = l ? (JSON.parse(l).t || 0) : 0; } catch (e) { }
-    let cloudT = 0; try { cloudT = JSON.parse(s).t || 0; } catch (e) { return; }
-    if (cloudT > localT) { lsSet(SAVE_KEY, s); if (inTitle) showTitle(); }
-    else if (localT > cloudT) cloudPush(true);
+    let remote = { v: 1, chars: {}, dead: {} };
+    if (snap && snap.exists) { const d = snap.data() || {};
+      if (typeof d.rz === 'string') { try { remote = JSON.parse(await gunB64(d.rz)); } catch (e) { } }
+      else if (typeof d.roster === 'string') { try { remote = JSON.parse(d.roster); } catch (e) { } }
+      if (typeof d.save === 'string' && charT(d.save)) { const ids = Object.keys(remote.chars || {}); const dup = ids.some(id => { try { const x = JSON.parse(remote.chars[id]); const y = JSON.parse(d.save); return x.player.name === y.player.name && x.player.cls === y.player.cls; } catch (e) { return false; } });
+        if (!dup) { remote.chars = remote.chars || {}; remote.chars['legacy_' + charT(d.save)] = d.save; } } }
+    const local = rosterMigrate(), merged = rosterMerge(local, remote); rosterSet(merged);
+    if (inTitle) renderLobby();
+    if (JSON.stringify(merged.chars) !== JSON.stringify(remote.chars || {}) || JSON.stringify(merged.dead) !== JSON.stringify(remote.dead || {})) cloudPush(true); else CLOUD.last = lsGet(ROSTER_KEY);
   } catch (e) { console.warn('cloud save unavailable', e && e.message); CLOUD.status = 'off'; }
 }
 async function cloudPush(force) {
-  if (!CLOUD.ref) return; const s = lsGet(SAVE_KEY); if (!s || s === CLOUD.last) return;
+  if (!CLOUD.ref) return; const s = lsGet(ROSTER_KEY); if (!s || s === CLOUD.last) return;
   if (!force && performance.now() - CLOUD.lastPush < 60000) return;
-  if (s.length > 250000) { console.warn('save too large for the account copy'); return; }
   if (CLOUD.busy) { CLOUD.queued = true; return; }
   CLOUD.busy = true; CLOUD.lastPush = performance.now();
-  try { await CLOUD.ref.set({ save: s, t: Date.now() }); CLOUD.last = s; } catch (e) { console.warn('cloud save failed', e && (e.code || e.message)); }
+  try { const rz = await gzB64(s); const body = rz ? { rz, t: Date.now() } : { roster: s, t: Date.now() }; if ((rz || s).length > 250000) { console.warn('roster too large for the account copy'); return; }
+    await CLOUD.ref.set(body); CLOUD.last = s; } catch (e) { console.warn('cloud save failed', e && (e.code || e.message)); }
   finally { CLOUD.busy = false; if (CLOUD.queued) { CLOUD.queued = false; cloudPush(true); } }
 }
 saveGame = wrap(saveGame, function (orig, ...a) { const r = orig(...a); cloudPush(false); return r; });
 { const ms = $('#mSave'), mq = $('#mQuit');
-  if (ms) ms.addEventListener('click', () => { if (CLOUD.ref) { cloudPush(true); toast('Saved on this device and to your ' + (CLOUD.label || 'Claude') + ' account.'); } });
-  if (mq) mq.addEventListener('click', () => cloudPush(true)); }
+  if (ms) ms.addEventListener('click', () => { if (CLOUD.ref) { setTimeout(() => cloudPush(true), 0); toast('Saved on this device and to your ' + (CLOUD.label || 'Claude') + ' account.'); } });
+  if (mq) mq.addEventListener('click', () => setTimeout(() => cloudPush(true), 0)); }
 // ---- background: pause, silence, save ----
 let bgSuspended = false;
 function goBackground() {

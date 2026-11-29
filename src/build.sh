@@ -4,7 +4,7 @@ python3 -I gen_assets.py
 { cat p0.html
   echo '<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>'
   echo '<script type="module">'
-  cat j1_core.js j2_tex.js j3_models.js j4_icons.js j5_data.js j6_items.js j7_world.js j8_fx.js j9_entities.js j10_update.js j11_ui.js j14_content.js j15_perf.js j16_extras.js j17_d3.js j18_data.js j18_assets.js j19_icons.js j19_ui.js j20_bonebinder.js j21_skicons_data.js j21_skicons.js j23_classes.js j22_tidy.js j24_cloud.js j25_google.js j13_touch.js j12_main.js
+  cat j1_core.js j2_tex.js j3_models.js j4_icons.js j5_data.js j6_items.js j7_world.js j8_fx.js j9_entities.js j10_update.js j11_ui.js j14_content.js j15_perf.js j16_extras.js j17_d3.js j18_data.js j18_assets.js j19_icons.js j19_ui.js j20_bonebinder.js j21_skicons_data.js j21_skicons.js j23_classes.js j22_tidy.js j24_cloud.js j25_google.js j26_lobby.js j13_touch.js j12_main.js
   echo '</script>'
 } > index.html
 wc -c index.html
