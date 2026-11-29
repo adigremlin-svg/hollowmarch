@@ -4998,8 +4998,6 @@ generateZone = wrap(generateZone, function (orig, id) {
       if (tx < 4) dx = 1; else if (tx > W - 5) dx = -1; else if (ty < 4) dy = 1; else if (ty > W - 5) dy = -1; else continue;
       const shift = z.id === 'town' || z.id === 'saltreach' || z.id === 'stillhold' ? 2 : 5;
       const ox = o.x, oz = o.z; o.x += dx * shift * T; o.z += dy * shift * T; o.gate = [dx, dy];
-      // entries that pointed at the old edge move with it
-      for (const [k, e] of Object.entries(z.entries)) { if (!e || Math.hypot(e[0] - ox, e[1] - oz) > 9 * T) continue; const nx = e[0] + dx * shift * T, ny = e[1] + dy * shift * T; if (isWalk(z, wt(nx), wt(ny))) z.entries[k] = [nx, ny]; }
       // block the strip between the gate and the old edge
       const gx = wt(o.x), gy = wt(o.z);
       for (let a = -5; a <= 5; a++) for (let s = 1; s <= shift + 3; s++) {
@@ -5008,8 +5006,11 @@ generateZone = wrap(generateZone, function (orig, id) {
         if (z.grid[Y * W + X] !== 1 && Math.abs(a) > 3) continue;
         setT(z, X, Y, 0); if (r() < 0.75) z.spec.decor.push({ k: r() < 0.7 ? 'tree' : 'rock', x: X * T + T / 2 + (r() - 0.5) * 1.2, z: Y * T + T / 2 + (r() - 0.5) * 1.2, rot: r() * TAU, s: 0.8 + r() * 0.6 });
       }
-      // keep the gate tile itself walkable so the player can step in
-      setT(z, gx, gy, 1); setT(z, gx + dx, gy + dy, 1);
+      // keep the gate tile walkable and open a clear lane inward from it
+      for (let s = 0; s <= 6; s++) for (let a = -1; a <= 1; a++) setT(z, dx ? gx + dx * s : gx + a, dy ? gy + dy * s : gy + a, 1);
+      // anyone arriving through this gate appears a few steps inside it, never behind it
+      const ax = (gx + dx * 3.5 + (dx ? 0 : 0.5)) * T, ay = (gy + dy * 3.5 + (dy ? 0 : 0.5)) * T;
+      for (const [k, e] of Object.entries(z.entries)) if (e && Math.hypot(e[0] - ox, e[1] - oz) < 10 * T) z.entries[k] = [ax, ay];
     }
   } catch (e) { console.warn('edge exits', e); }
   return z;
