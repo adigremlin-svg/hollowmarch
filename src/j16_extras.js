@@ -103,7 +103,7 @@ function achHTML() { const p = G.player, a = p.ach || {}, n = Object.keys(a).len
 const STASH_TABS = 3;
 function ensureStash(p) {
   if (p.stashTabs && p.stashTabs[0] instanceof Grid) return; const raw = Array.isArray(p.stashTabs) ? p.stashTabs : []; const tabs = [p.stash];
-  for (let i = 0; i < STASH_TABS - 1; i++) { const g = new Grid(10, 8); (raw[i] || []).forEach(e => g.add(e.it, e.x, e.y)); tabs.push(g); }
+  for (let i = 0; i < STASH_TABS - 1; i++) { const g = new Grid(STASH_W, STASH_H); (raw[i] || []).forEach(e => g.add(e.it, e.x, e.y)); tabs.push(g); }
   p.stashTabs = tabs; p.stashTab = 0; p.stash = tabs[0];
 }
 function stashTabsHTML(p) { ensureStash(p); return `<div class="stabs">${p.stashTabs.map((g, i) => `<button class="btn${i === p.stashTab ? ' on' : ''}" data-st="${i}">${['I', 'II', 'III'][i]} <span style="opacity:.6">(${g.items.length})</span></button>`).join('')}</div>`; }

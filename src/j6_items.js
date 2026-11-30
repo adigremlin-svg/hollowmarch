@@ -97,6 +97,7 @@ function insertSocket(target, gem) {
 }
 
 // ---- grids ----
+const INV_W = 12, INV_H = 6, STASH_W = 12, STASH_H = 10; // v42: bigger pack and stash
 class Grid {
   constructor(w, h) { this.w = w; this.h = h; this.items = []; }
   at(x, y) { return this.items.find(e => x >= e.x && x < e.x + BASES[e.it.base].w && y >= e.y && y < e.y + BASES[e.it.base].h); }
