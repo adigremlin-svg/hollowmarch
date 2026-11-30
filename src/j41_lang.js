@@ -73,7 +73,7 @@ const RO_PAT = [
   [/^Tip (\d+) of (\d+)$/, 'Sfatul $1 din $2'], [/^(\d+) skill points? remaining$/, m => m.replace(/(\d+) skill points? remaining/, (x, n) => `${n} ${n === '1' ? 'punct' : 'puncte'} de skill rămase`)],
   [/^(\d+) points? to spend$/, '$1 puncte de folosit'], [/^Attributes · (\d+) to spend$/, 'Atribute · $1 de folosit'], [/^lvl (\d+)$/, 'nv $1'], [/^lvl (\d+) · passive$/, 'nv $1 · pasiv'],
   [/^(\d+)% vs\. a typical level (\d+) foe$/, '$1% față de un dușman tipic de nivel $2'], [/^(\d+) of (\d+) earned\.$/, '$1 din $2 obținute.'], [/^Named foes \((\d+)\/(\d+)\)$/, 'Dușmani cu nume ($1/$2)'],
-  [/^Reward: (.+)$/, 'Recompensă: $1'], [/^Quest updated: (.+)$/, 'Misiune actualizată: $1'], [/^Quest complete: (.+)\. Return to (.+)\.$/, 'Misiune terminată: $1. Întoarce-te la $2.'],
+  [/^Reward: (.+)$/, (m, x) => 'Recompensă: ' + LANGX.tr(x)], [/^Quest updated: (.+)$/, 'Misiune actualizată: $1'], [/^Quest complete: (.+)\. Return to (.+)\.$/, 'Misiune terminată: $1. Întoarce-te la $2.'],
   [/^Achievement: (.+)$/, 'Realizare: $1'], [/^You have reached level (\d+)\. 5 attribute points and 1 skill point to spend\.$/, 'Ai ajuns la nivelul $1. Ai 5 puncte de atribute și 1 punct de skill.'],
   [/^Not enough (.+)\.$/, (m, k) => `Nu ai destulă ${{ mana: 'mana', fury: 'furie', essence: 'esență' }[k] || k}.`], [/^(.+) returns in (\d+)s\.$/, '$1 revine în $2s.'],
   [/^Sold (.+) for (\d+) gold\.$/, 'Ai vândut $1 pentru $2 aur.'], [/^You lost (\d+) gold\.$/, 'Ai pierdut $1 aur.'], [/^Resetting costs (\d+) gold\.$/, 'Resetarea costă $1 aur.'],

@@ -200,3 +200,4 @@ try {
   Object.assign(RO_WHERE, { 'in the Scorched Steppe': 'în Scorched Steppe', 'in the Molten Undercroft': 'în Molten Undercroft' });
 } catch (e) { console.warn('act4 ro', e); }
 window.__A4 = { sovereignLogic, a4Unlock, A4_KINDS, MINIBOSS };
+window.__AUDIT = { createPlayer, beginGame, playerFromSave, savePlayer, itemTipHTML, itemIconURL, itemName, CLASSES, SKILLS, ZONES, QUESTS, BASES, UNIQUES, SETS, startCast, canUseSkill, genGear, recalc, EQ_SLOTS, LANGX, LANG };
