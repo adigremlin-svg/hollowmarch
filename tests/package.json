@@ -1,0 +1,7 @@
+{
+  "name": "hollowmarch-tests",
+  "private": true,
+  "description": "Smoke tests for the built game (index.html) in headless Chromium.",
+  "scripts": { "test": "node smoke.js" },
+  "devDependencies": { "playwright": "1.48.2", "three": "0.160.0" }
+}
