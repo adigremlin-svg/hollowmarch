@@ -11,7 +11,7 @@ const RO_EXACT = {
   'Rise in Cinderwatch': 'Ridică-te în Cinderwatch', 'Respite': 'Pauză', 'Resume': 'Continuă', 'Save now': 'Salvează acum', 'Save and return to title': 'Salvează și ieși la meniu',
   'Display': 'Afișare', 'Brightness': 'Luminozitate', 'Full screen': 'Ecran complet', 'Graphics': 'Grafică', 'Auto (adapts to your device)': 'Auto (se adaptează la dispozitiv)',
   'Low': 'Scăzută', 'Medium': 'Medie', 'High': 'Ridicată', 'Show FPS': 'Arată FPS', 'Landscape on a phone held upright': 'Landscape pe telefon ținut vertical',
-  'Animated 3D models (heroes, skeletons, wolves)': 'Modele 3D animate (eroi, schelete, lupi)', 'Painted skill icons': 'Iconițe pictate pentru skill-uri', 'Gameplay': 'Joc',
+  'Animated 3D models (heroes, skeletons, wolves)': 'Modele 3D animate (eroi, schelete, lupi)', 'Painted icons (skills and items)': 'Iconițe pictate (skill-uri și obiecte)', 'Painted icons on': 'Iconițe pictate pornite', 'Classic icons on': 'Iconițe clasice pornite', 'Gameplay': 'Joc',
   'Always show loot names': 'Arată mereu numele drop-urilor', 'Loot': 'Drop-uri', 'Show every item': 'Arată toate itemele', 'Hide plain gear': 'Ascunde echipamentul simplu', 'Hide plain and magic gear': 'Ascunde echipamentul simplu și magic',
   'Drink mana potions automatically': 'Bea automat poțiuni de mana', 'Spell effects (Kenney particles)': 'Efecte de vrăji (particule Kenney)', 'Glow and vignette (bloom)': 'Strălucire și vignetă (bloom)',
   'Ambient particles and mist': 'Particule ambientale și ceață', 'Vibration (phone)': 'Vibrații (telefon)', 'Battery saver (30 FPS, fewer effects)': 'Economie baterie (30 FPS, mai puține efecte)', 'Zone music': 'Muzică pe zone',

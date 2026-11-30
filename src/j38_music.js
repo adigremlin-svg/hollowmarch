@@ -14,9 +14,12 @@ const MSTYLES = {
   glass: { bpm: 52, root: 87.3, mode: 'phrygian', prog: [0, 1, 6, 0, 3, 1, 6, 1], pad: 'glass', arp: 'bell', lead: 'bell', leadP: 0.15, bass: 1, gain: 0.85 },
   cloister: { bpm: 50, root: 73.4, mode: 'harmonic', prog: [0, 5, 3, 4, 0, 1, 4, 4], pad: 'choir', lead: 'flute', leadP: 0.18, bass: 1, gain: 0.95 },
   rift: { bpm: 70, root: 61.7, mode: 'locrian', prog: [0, 4, 1, 4, 0, 6, 1, 4], pad: 'strings', arp: 'pulse', lead: 'bell', leadP: 0.12, bass: 2, gain: 1.5 },
+  emberfall: { bpm: 66, root: 138.6, mode: 'dorian', prog: [0, 3, 6, 4, 0, 5, 3, 4], pad: 'strings', arp: 'pluck', lead: 'flute', leadP: 0.3, bass: 1, gain: 1 },
+  steppe: { bpm: 60, root: 77.8, mode: 'phrygian', prog: [0, 1, 0, 5, 0, 1, 6, 4], pad: 'dark', arp: 'pulse', lead: 'flute', leadP: 0.2, bass: 2, gain: 1.3 },
+  forge: { bpm: 56, root: 58.3, mode: 'harmonic', prog: [0, 1, 4, 4, 0, 5, 1, 4], pad: 'strings', arp: 'pulse', lead: 'toll', leadP: 0, bass: 2, gain: 1.4 },
   lair: { bpm: 60, root: 55, mode: 'harmonic', prog: [0, 5, 4, 4, 0, 1, 4, 4], pad: 'choir', arp: 'pulse', lead: 'toll', leadP: 0, bass: 2, gain: 1.5 },
 };
-const ZONE_MSTYLE = id => ({ town: 'town', saltreach: 'saltreach', stillhold: 'stillhold', wild: 'wild', barrens: 'barrens', weald: 'weald', oss1: 'crypt', oss2: 'crypt', chapel: 'crypt', glass1: 'glass', glass2: 'glass', cloister1: 'cloister', cloister2: 'cloister', rift: 'rift', sanctum: 'lair', throne: 'lair', apex: 'lair', vault: 'lair' }[id] || 'crypt');
+const ZONE_MSTYLE = id => ({ town: 'town', saltreach: 'saltreach', stillhold: 'stillhold', wild: 'wild', barrens: 'barrens', weald: 'weald', oss1: 'crypt', oss2: 'crypt', chapel: 'crypt', glass1: 'glass', glass2: 'glass', cloister1: 'cloister', cloister2: 'cloister', rift: 'rift', sanctum: 'lair', throne: 'lair', apex: 'lair', vault: 'lair', emberfall: 'emberfall', steppe: 'steppe', forge1: 'forge', forge2: 'forge', pyre: 'lair' }[id] || 'crypt');
 const ZMUS = {
   on: lsGet('hollowmarch_zmus') !== '0', style: null, next: 0, bar: 0, melo: 0, out: null,
   hz(S, deg, oct = 0) { const M = MODES[S.mode], n = M.length, o = Math.floor(deg / n), d = ((deg % n) + n) % n; return S.root * Math.pow(2, (M[d] + 12 * (o + oct)) / 12); },

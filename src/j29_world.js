@@ -1,5 +1,5 @@
 // ===================== v29: softer map borders, waygates set inside the map, and bounty-style side quests =====================
-const OUTDOOR = new Set(['town', 'wild', 'saltreach', 'barrens', 'stillhold', 'weald']);
+const OUTDOOR = new Set(['town', 'wild', 'saltreach', 'barrens', 'stillhold', 'weald', 'emberfall', 'steppe']);
 // ---- move edge exits inward, wall off the strip behind them with trees and stones ----
 generateZone = wrap(generateZone, function (orig, id) {
   const z = orig(id); if (!OUTDOOR.has(id)) return z;
@@ -9,7 +9,7 @@ generateZone = wrap(generateZone, function (orig, id) {
       if (o.k !== 'exit' || o.prop) continue;
       const tx = wt(o.x), ty = wt(o.z); let dx = 0, dy = 0;
       if (tx < 4) dx = 1; else if (tx > W - 5) dx = -1; else if (ty < 4) dy = 1; else if (ty > W - 5) dy = -1; else continue;
-      const shift = z.id === 'town' || z.id === 'saltreach' || z.id === 'stillhold' ? 2 : 5;
+      const shift = z.id === 'town' || z.id === 'saltreach' || z.id === 'stillhold' || z.id === 'emberfall' ? 2 : 5;
       const ox = o.x, oz = o.z; o.x += dx * shift * T; o.z += dy * shift * T; o.gate = [dx, dy];
       // block the strip between the gate and the old edge
       const gx = wt(o.x), gy = wt(o.z);
@@ -29,7 +29,7 @@ generateZone = wrap(generateZone, function (orig, id) {
   return z;
 });
 // ---- the world goes on past the playable area: ground and a dark forest beyond the border ----
-const WAYGATE_COL = { town: 0xffa850, saltreach: 0xffd090, stillhold: 0xb8e0a0 };
+const WAYGATE_COL = { town: 0xffa850, saltreach: 0xffd090, stillhold: 0xb8e0a0, emberfall: 0xff7a30 };
 function buildWaygate(color) {
   const g = new THREE.Group(), st = M('gateStone', { tex: 'rock', color: '#6a645c', flat: true });
   for (const s of [-1, 1]) { const m = new THREE.Mesh(geo('wgPil', () => jitterGeo(new THREE.BoxGeometry(0.7, 3.6, 0.7, 1, 3, 1).translate(0, 1.8, 0), 0.08, 5)), st); m.position.x = s * 1.6; m.castShadow = true; g.add(m); }
@@ -50,15 +50,15 @@ buildZone = wrap(buildZone, function (orig, z) {
     const pos = gq.attributes.position, uv = gq.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 4, -pos.getZ(i) / 4);
     const skirt = new THREE.Mesh(gq, floor.material); skirt.receiveShadow = true; grp.add(skirt);
     // a dark wood (or stones in the barrens) just past the border
-    const r = RNG(G.seed * 17 + z.W), trees = [], rocks = [], B = 30, rocky = z.id === 'barrens' || z.id === 'weald';
+    const r = RNG(G.seed * 17 + z.W), trees = [], rocks = [], B = 30, rocky = z.id === 'barrens' || z.id === 'weald' || z.id === 'steppe';
     for (let x = -B; x < S + B; x += 2.4) for (let y = -B; y < S + B; y += 2.4) {
       if (x > -1 && y > -1 && x < S + 1 && y < S + 1) continue; const X = x + (r() - 0.5) * 2, Y = y + (r() - 0.5) * 2, v = r();
       if (v < (rocky ? 0.3 : 0.55)) trees.push({ x: X, z: Y, rot: r() * TAU, s: 0.9 + r() * 0.7 }); else if (v < 0.75) rocks.push({ x: X, z: Y, rot: r() * TAU, s: 0.8 + r() * 1.1 });
     }
     const inst = (list, g, m) => { const ch = new Map(); for (const d of list) { const k = Math.floor(d.x / 24) + ',' + Math.floor(d.z / 24); (ch.get(k) || ch.set(k, []).get(k)).push(d); }
       for (const L of ch.values()) { const im = new THREE.InstancedMesh(g, m, L.length), o = new THREE.Object3D(); L.forEach((d, i) => { o.position.set(d.x, 0, d.z); o.rotation.set(0, d.rot, 0); o.scale.setScalar(d.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.computeBoundingSphere(); im.receiveShadow = true; grp.add(im); } };
-    inst(trees, treeGeo(), M('treeM' + (z.id === 'weald' ? 'w' : ''), { tex: z.id === 'weald' ? 'rock' : 'wood', color: z.id === 'weald' ? '#8e8c82' : z.id === 'barrens' ? '#c8c0b0' : '#4a3a2e', occ: true }));
-    inst(rocks, rockGeo(), M('rockM' + (z.id === 'weald' ? 'w' : ''), { tex: 'rock', color: z.id === 'barrens' ? '#d8d2c4' : z.id === 'weald' ? '#7a8070' : '#8a847a', occ: true, flat: true }));
+    inst(trees, treeGeo(), M('treeM' + (z.id === 'weald' ? 'w' : z.id === 'steppe' ? 's' : ''), { tex: z.id === 'weald' ? 'rock' : 'wood', color: z.id === 'weald' ? '#8e8c82' : z.id === 'barrens' ? '#c8c0b0' : z.id === 'steppe' ? '#1e1614' : '#4a3a2e', occ: true }));
+    inst(rocks, rockGeo(), M('rockM' + (z.id === 'weald' ? 'w' : z.id === 'steppe' ? 's' : ''), { tex: 'rock', color: z.id === 'barrens' ? '#d8d2c4' : z.id === 'weald' ? '#7a8070' : z.id === 'steppe' ? '#3a2e2a' : '#8a847a', occ: true, flat: true }));
     // a visible waygate for every exit that used to sit on the border
     for (const o of z.spec.objects) if (o.k === 'exit' && o.gate) { const g = buildWaygate(WAYGATE_COL[o.to] || 0x7ad8ff); g.position.set(o.x, 0, o.z); g.rotation.y = o.gate[0] ? Math.PI / 2 : 0; grp.add(g); }
   } catch (e) { console.warn('border skirt', e); }

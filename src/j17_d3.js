@@ -150,7 +150,7 @@ function updateGlobes(dt) {
 Object.assign(MONSTERS, { hoardling: { name: 'Hoardling', type: 'Demon', model: 'hoardling', life: 30, dmg: [0, 0], ar: 1, def: 20, spd: 5.4, xp: 60, range: 0.5, cd: 9, style: 'slash', res: { fire: 10, cold: 10, light: 10 }, ai: 'melee', rad: 0.4 } });
 Object.assign(MODEL_PRESETS, { hoardling: { scale: 0.7, bulk: 1.3, skin: '#7a8a3a', head: 'horns', hunch: 0.8, eyes: '#ffe040', bareArms: true, cloth: '#5a3a1a', cloth2: '#c9a463', armLen: 1.3, claws: true, quiver: false, crystals: '#ffd040' } });
 function maybeHoardling(z) {
-  if (z._gob || ZONES[z.id].safe || z.id === 'vault' || ['apex', 'throne', 'sanctum', 'chapel'].includes(z.id)) return; z._gob = 1;
+  if (z._gob || ZONES[z.id].safe || z.id === 'vault' || ['apex', 'throne', 'sanctum', 'chapel', 'pyre'].includes(z.id)) return; z._gob = 1;
   if (!chance(z.id === 'rift' ? 0.25 : 0.12)) return; const p = G.player; const far = z.monsters.filter(m => !m.dead && Math.hypot(m.x - p.x, m.z - p.z) > 20 && Math.hypot(m.x - p.x, m.z - p.z) < 60); if (!far.length) return;
   const at = pick(far); const lv = (ZONES[z.id].mlvl || [5, 5])[1] + (DIFFS[p.difficulty || 0] || DIFFS[0]).lvl; const m = spawnMonster(z, 'hoardling', at.x + 1, at.z, lv, { name: pick(['Glimmerfinch', 'Purse-Snatch', 'Old Jingle', 'Copperwhisk', 'Sackwretch']) + ' the Hoardling' });
   m.maxLife = m.life = Math.round(m.maxLife * 3); m.gob = { fear: 0 }; const gs = glowSprite(0xffd040, 1.6, m.mesh, 0.8); gs.material.opacity = 0.3;

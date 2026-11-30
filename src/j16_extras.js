@@ -163,7 +163,7 @@ function gambleRoll(it) {
 }
 
 // ---------- bounties from each town's captain ----------
-function bountyZones(p) { return Object.keys(ZONES).filter(id => !ZONES[id].safe && ZONES[id].mlvl && id !== 'rift' && id !== 'vault' && (p.wps.includes(id) || p.wps.includes(homeOf(id)) && ['wild', 'barrens', 'weald'].includes(id))); }
+function bountyZones(p) { return Object.keys(ZONES).filter(id => !ZONES[id].safe && ZONES[id].mlvl && id !== 'rift' && id !== 'vault' && (p.wps.includes(id) || p.wps.includes(homeOf(id)) && ['wild', 'barrens', 'weald', 'steppe'].includes(id))); }
 function newBounty(p) {
   const zs = bountyZones(p); if (!zs.length) return null; const zone = pick(zs), elite = chance(0.4), lv = ZONES[zone].mlvl[1];
   const need = elite ? irnd(3, 5) : irnd(25, 45); return { zone, elite, need, got: 0, gold: Math.round(lv * (elite ? 260 : 180) * (1 + 0.5 * (p.difficulty || 0))), xp: Math.round(xpNeed(Math.max(1, p.level)) * 0.12) };

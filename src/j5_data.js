@@ -229,7 +229,7 @@ Object.assign(ZONES, {
   glass2: { name: 'Vaults of the Glass Choir', sub: 'Lower vault', mood: 'dungeon', size: 72, mlvl: [15, 16], act: 2 },
   throne: { name: 'The Prism Throne', sub: 'Seat of the Glass Regent', mood: 'boss', size: 46, mlvl: [17, 18], act: 2 },
 });
-function homeOf(id) { const a = ZONES[id] && ZONES[id].act; return a === 2 ? 'saltreach' : a === 3 ? 'stillhold' : 'town'; }
+function homeOf(id) { const a = ZONES[id] && ZONES[id].act; return a === 2 ? 'saltreach' : a === 3 ? 'stillhold' : a === 4 ? 'emberfall' : 'town'; }
 const GEM_GRADES = ['Dim', 'Clear', 'Bright', 'Radiant']; const GEM_MULT = [1, 1.8, 2.8, 4];
 function shardMods(key, grade, kind) { const src = SHARDS[key][kind], o = {}; for (const k in src) o[k] = Math.round(src[k] * GEM_MULT[(grade || 1) - 1]); return o; }
 const RUNE_ORDER = ['ashe', 'vyrn', 'quel', 'morr', 'skarn', 'velk', 'drath'];

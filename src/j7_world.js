@@ -69,11 +69,11 @@ function genTown(z) {
   S.decor.push({ k: 'barrel', x: tw(10), z: tw(21), rot: 0 }); S.decor.push({ k: 'barrel', x: tw(10) + 0.8, z: tw(22), rot: 0 }); block(z, 10, 21); block(z, 10, 22);
   [[18, 17], [26, 17], [18, 27], [27, 27], [34, 19], [34, 25], [15, 30], [31, 15]].forEach(([x, y]) => { S.decor.push({ k: 'torchpole', x: tw(x), z: tw(y), light: 1 }); block(z, x, y); });
   const NN = A3 ? ['Brother Anselm', 'Mother Verity', 'Abbot Ravel', 'Brother Kel', 'Sister Maud'] : A2 ? ['Tamsin Glassburn', 'Mother Ilke', 'Harbour-Reeve Odo', 'Ser Coll', 'Ser Wren'] : ['Bram Ironvein', 'Sister Oriel', 'Elder Corvin', 'Warden Hask', 'Warden Ilsa']; const ACT = A3 ? 3 : A2 ? 2 : 1;
-  S.npcs.push({ k: 'smith', name: NN[0], role: 'smith', act: A2 ? 2 : 1, x: tw(15), z: tw(17.5), rot: 0.8 });
-  S.npcs.push({ k: 'healer', name: NN[1], role: 'healer', act: A2 ? 2 : 1, x: tw(28), z: tw(14), rot: -0.5 });
-  S.npcs.push({ k: 'elder', name: NN[2], role: 'elder', act: A2 ? 2 : 1, x: tw(24.5), z: tw(24.5), rot: -2.4 });
-  S.npcs.push({ k: 'guard', name: NN[3], role: 'guard', act: A2 ? 2 : 1, x: tw(36), z: tw(18.6), rot: Math.PI / 2 });
-  S.npcs.push({ k: 'guard', name: NN[4], role: 'guard', act: A2 ? 2 : 1, x: tw(36), z: tw(25.4), rot: Math.PI / 2 });
+  S.npcs.push({ k: 'smith', name: NN[0], role: 'smith', act: ACT, x: tw(15), z: tw(17.5), rot: 0.8 });
+  S.npcs.push({ k: 'healer', name: NN[1], role: 'healer', act: ACT, x: tw(28), z: tw(14), rot: -0.5 });
+  S.npcs.push({ k: 'elder', name: NN[2], role: 'elder', act: ACT, x: tw(24.5), z: tw(24.5), rot: -2.4 });
+  S.npcs.push({ k: 'guard', name: NN[3], role: 'guard', act: ACT, x: tw(36), z: tw(18.6), rot: Math.PI / 2 });
+  S.npcs.push({ k: 'guard', name: NN[4], role: 'guard', act: ACT, x: tw(36), z: tw(25.4), rot: Math.PI / 2 });
   S.npcs.push({ k: 'captain', name: A3 ? 'Warden-Captain Oriane' : A2 ? 'Captain Ysra Vane' : 'Sergeant Maddoc', role: 'captain', act: ACT, x: tw(27), z: tw(19.5), rot: -1.2 });
   S.objects.push({ k: 'crucible', x: tw(13.5), z: tw(22.5), rot: 0.5 }); block(z, 13, 22);
   S.objects.push({ k: 'stash', x: tw(19), z: tw(26.5), rot: 0.6 }); block(z, 19, 27);
@@ -195,9 +195,9 @@ function wallGeo(z, H) {
 function treeGeo() { return geo('deadtree', () => { const r = RNG(77), parts = [new THREE.CylinderGeometry(0.12, 0.25, 3.2, 6).translate(0, 1.6, 0)]; for (let i = 0; i < 5; i++) { const l = 0.8 + r() * 1.2, g = new THREE.CylinderGeometry(0.03, 0.09, l, 4).translate(0, l / 2, 0); g.rotateZ(0.6 + r() * 0.6); g.rotateY(r() * TAU); g.translate(0, 1.4 + r() * 1.6, 0); parts.push(g); } return jitterGeo(mergeGeometries(parts), 0.05, 3); }); }
 function rockGeo() { return geo('rockI', () => jitterGeo(new THREE.IcosahedronGeometry(0.9, 1).scale(1, 0.7, 1), 0.35, 21)); }
 function buildZone(z) {
-  const grp = new THREE.Group(); z.group = grp; const W = z.W, isDun = z.id.startsWith('oss') || z.id === 'sanctum' || z.id === 'chapel' || z.id === 'rift' || z.id.startsWith('glass') || z.id === 'throne' || z.id.startsWith('cloister') || z.id === 'apex' || z.id === 'vault';
+  const grp = new THREE.Group(); z.group = grp; const W = z.W, isDun = z.id.startsWith('oss') || z.id === 'sanctum' || z.id === 'chapel' || z.id === 'rift' || z.id.startsWith('glass') || z.id === 'throne' || z.id.startsWith('cloister') || z.id === 'apex' || z.id === 'vault' || z.id.startsWith('forge') || z.id === 'pyre';
   const all = [], floors = []; for (let y = 0; y < z.H; y++) for (let x = 0; x < W; x++) { all.push([x, y]); if (z.grid[y * W + x] === 1) floors.push([x, y]); }
-  const ftex = z.id === 'barrens' || z.id === 'weald' ? 'rock' : z.id === 'saltreach' || z.id === 'stillhold' ? 'flag' : z.id === 'town' ? 'dirt' : z.id === 'wild' ? 'mud' : 'flag';
+  const ftex = z.id === 'barrens' || z.id === 'weald' || z.id === 'steppe' ? 'rock' : z.id === 'saltreach' || z.id === 'stillhold' ? 'flag' : z.id === 'town' ? 'dirt' : z.id === 'wild' ? 'mud' : 'flag';
   const fm = M('floor_' + ftex + z.id, { tex: ftex, color: ZONE_TINT[z.id] ? ZONE_TINT[z.id].floor : z.id === 'sanctum' ? '#9aa890' : z.id === 'chapel' ? '#9ab4b8' : z.id === 'rift' ? '#a898c0' : z.id === 'saltreach' ? '#e0d8c8' : z.id === 'barrens' ? '#f0e8d8' : z.id.startsWith('glass') ? '#b8ccd8' : z.id === 'throne' ? '#c8dce8' : '#ffffff', rough: z.id === 'chapel' ? 0.45 : 0.95, ns: 1.2 });
   // under-floor for decor-blocked tiles in dungeon too (pillars stand on floor)
   const floorTiles = isDun ? all.filter(([x, y]) => { if (z.grid[y * W + x] === 1) return true; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isWalk(z, x + dx, y + dy)) return true; return false; }) : all;
@@ -213,8 +213,8 @@ function buildZone(z) {
   const trees = z.spec.decor.filter(d => d.k === 'tree'), rocks = z.spec.decor.filter(d => d.k === 'rock');
   const inst = (all, g, m) => { if (!all.length) return; const ch = new Map(); for (const d of all) { const k = Math.floor(d.x / 20) + ',' + Math.floor(d.z / 20); (ch.get(k) || ch.set(k, []).get(k)).push(d); } // chunked so the camera frustum can skip off-screen trees
     for (const list of ch.values()) { const im = new THREE.InstancedMesh(g, m, list.length); const o = new THREE.Object3D(); list.forEach((d, i) => { o.position.set(d.x, 0, d.z); o.rotation.set(0, d.rot || 0, 0); o.scale.setScalar(d.s || 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; grp.add(im); } };
-  inst(trees, treeGeo(), M('treeM' + (z.id === 'weald' ? 'w' : ''), { tex: z.id === 'weald' ? 'rock' : 'wood', color: z.id === 'weald' ? '#8e8c82' : z.id === 'barrens' ? '#c8c0b0' : '#4a3a2e', occ: true }));
-  inst(rocks, rockGeo(), M('rockM' + (z.id === 'weald' ? 'w' : ''), { tex: 'rock', color: z.id === 'barrens' ? '#d8d2c4' : z.id === 'weald' ? '#7a8070' : '#8a847a', occ: true, flat: true }));
+  inst(trees, treeGeo(), M('treeM' + (z.id === 'weald' ? 'w' : z.id === 'steppe' ? 's' : ''), { tex: z.id === 'weald' ? 'rock' : 'wood', color: z.id === 'weald' ? '#8e8c82' : z.id === 'barrens' ? '#c8c0b0' : z.id === 'steppe' ? '#1e1614' : '#4a3a2e', occ: true }));
+  inst(rocks, rockGeo(), M('rockM' + (z.id === 'weald' ? 'w' : z.id === 'steppe' ? 's' : ''), { tex: 'rock', color: z.id === 'barrens' ? '#d8d2c4' : z.id === 'weald' ? '#7a8070' : z.id === 'steppe' ? '#3a2e2a' : '#8a847a', occ: true, flat: true }));
   const pals = z.spec.decor.filter(d => d.k === 'palisade'); if (pals.length) { buildProp('palisade'); inst(pals, GEO.pal, M('wood', { tex: 'wood', color: '#8a6a4a', occ: true })); }
   for (const d of z.spec.decor) { if (['tree', 'rock', 'palisade'].includes(d.k)) continue; const p = buildProp(d.k, d); p.position.set(d.x, 0, d.z); p.rotation.y = d.rot || 0; grp.add(p); if (p.userData.flame) z.flames.push({ x: d.x, z: d.z, y: p.userData.lightY || 2, ph: Math.random() * 10, big: d.k === 'campfire' || d.k === 'forge' }); collectFlames(p, z); }
   for (const t of z.spec.torches) { const p = buildProp('torch'); p.position.set(t.x, 0, t.z); p.rotation.y = t.rot; if (t.free) { const pole = buildProp('torchpole'); pole.position.set(t.x, 0, t.z); grp.add(pole); collectFlames(pole, z); z.flames.push({ x: t.x, z: t.z, y: 2.5, ph: Math.random() * 10 }); continue; } grp.add(p); collectFlames(p, z); const fx = t.x + Math.sin(t.rot) * 0.25, fz = t.z + Math.cos(t.rot) * 0.25; z.flames.push({ x: fx, z: fz, y: 2.4, ph: Math.random() * 10 }); }

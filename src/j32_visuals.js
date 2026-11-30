@@ -31,7 +31,7 @@ const AMB_STYLE = {
   spores: { n: 70, col: 0xb8ffb0, size: 0.18, rise: -0.15, wander: 0.35, blink: 0.3, y: [0.3, 4] },
   wisps: { n: 50, col: 0x9ad8ff, size: 0.22, rise: 0.1, wander: 0.6, blink: 0.8, y: [0.3, 2.6] },
 };
-const AMB_ZONE = id => id === 'wild' ? 'fireflies' : id === 'town' || id === 'saltreach' || id === 'stillhold' || id === 'sanctum' ? 'embers' : id === 'barrens' ? 'salt' : id === 'weald' || (id || '').startsWith('cloister') || id === 'apex' ? 'spores' : id === 'chapel' || (id || '').startsWith('glass') || id === 'throne' ? 'wisps' : 'dust';
+const AMB_ZONE = id => id === 'wild' ? 'fireflies' : id === 'town' || id === 'saltreach' || id === 'stillhold' || id === 'sanctum' || id === 'emberfall' || id === 'steppe' || (id || '').startsWith('forge') || id === 'pyre' ? 'embers' : id === 'barrens' ? 'salt' : id === 'weald' || (id || '').startsWith('cloister') || id === 'apex' ? 'spores' : id === 'chapel' || (id || '').startsWith('glass') || id === 'throne' ? 'wisps' : 'dust';
 const AMB = {
   pts: null, style: null, R: 16,
   build(styleKey) {
