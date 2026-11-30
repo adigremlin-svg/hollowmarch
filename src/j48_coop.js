@@ -102,7 +102,7 @@ function netHostMsg(id, d) {
     toast(`${P.name} joined the party.`, '#8fd18f'); AudioSys.play('quest', 0.6); netRescale(); netRender(); netHud(); return;
   }
   if (!P) return; P.seen = G.time;
-  if (d.t === 'st') { const pr = P.proxy; P.st = d; if (d.zk !== NET.zk) return; pr.x = d.x; pr.z = d.z; pr.dead = !!d.d; pr.def = d.df || pr.def; pr.lvl = d.lv || pr.lvl; pr.life = d.lf; pr.maxLife = d.lm; P.lvl = d.lv || P.lvl;
+  if (d.t === 'st') { const pr = P.proxy; if (d.fx) { if (d.zk === NET.zk) { fxReplay(d.fx); P.fxq = (P.fxq || []).concat(d.fx).slice(-120); } delete d.fx; } P.st = d; if (d.zk !== NET.zk) return; pr.x = d.x; pr.z = d.z; pr.dead = !!d.d; pr.def = d.df || pr.def; pr.lvl = d.lv || pr.lvl; pr.life = d.lf; pr.maxLife = d.lm; P.lvl = d.lv || P.lvl;
     if (d.gr && d.gr !== P.gr) { P.gr = d.gr; netGhostGear(P.g, d.gr); } netGhostState(P.g, d); return; }
   if (d.t === 'dm') { if (d.zk !== NET.zk) return; const m = G.zone.monsters.find(o => o.nid === d.n); if (m && !m.dead) { m.state = m.state === 'idle' ? 'chase' : m.state; damageMonster(m, d.p, P.proxy); } return; }
   if (d.t === 'cast') { netCastFX(d.s, d.x, d.z); for (const [oid] of NET.peers) if (oid !== id) NET.tx.send(oid, { t: 'cast', s: d.s, x: d.x, z: d.z }); return; }
@@ -117,7 +117,7 @@ function netHostTick(dt) {
   NET.sendT -= dt; if (NET.sendT > 0) return; NET.sendT = 0.1;
   const p = G.player, ms = G.zone.monsters;
   const me = { i: 'h', n: p.name, c: p.cls, lv: p.level, x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...netAnimOut(p.anim), lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, gr: netMe().gr };
-  const heroes = [me]; for (const P of NET.peers.values()) if (P.st) heroes.push({ i: P.id, n: P.name, c: P.cls, lv: P.lvl, ...P.st, t: undefined, zk: undefined });
+  me.fx = fxTake('p'); const heroes = [me]; for (const P of NET.peers.values()) if (P.st) { heroes.push({ i: P.id, n: P.name, c: P.cls, lv: P.lvl, ...P.st, t: undefined, zk: undefined, fx: P.fxq && P.fxq.length ? P.fxq : undefined }); P.fxq = null; }
   for (const [id, P] of NET.peers) {
     if (G.time - P.seen > 12) { netDropPeer(id, true); continue; }
     const px = P.proxy.x, pz = P.proxy.z, list = [], defs = [], gone = [];
@@ -165,12 +165,12 @@ function netGuestSnap(d) {
     m.tx = x; m.tz = zz; m.trot = rot; m.immune = !!imm; if (ml) m.maxLife = ml; m.nst = st; m.nk = k; m.seenT = G.time;
     if (life < 0) { if (!m.dead && !m._dying) { m._dying = true; m._netKill = true; try { killMonster(m, G.player); } finally { m._netKill = false; } } }
     else { if (m.dead) { m.dead = false; m._dying = false; m.anim = newAnim(); } m.life = Math.max(1, life); if (life > 0 && m.state === 'idle' && st) m.state = 'chase'; } }
-  const ids = new Set(); for (const h of d.h || []) { ids.add(h.i); let g = NET.ghosts.get(h.i); if (!g) { g = netGhostMake(h.i, h.n, h.c, h.lv, h.gr); g.x = h.x; g.z = h.z; NET.ghosts.set(h.i, g); netHud(); } if (h.gr !== g.gr) netGhostGear(g, h.gr); g.lvl = h.lv; netGhostState(g, h); }
+  const ids = new Set(); for (const h of d.h || []) { ids.add(h.i); let g = NET.ghosts.get(h.i); if (!g) { g = netGhostMake(h.i, h.n, h.c, h.lv, h.gr); g.x = h.x; g.z = h.z; NET.ghosts.set(h.i, g); netHud(); } if (h.gr !== g.gr) netGhostGear(g, h.gr); g.lvl = h.lv; netGhostState(g, h); if (h.fx) fxReplay(h.fx); }
   for (const [i, g] of NET.ghosts) if (!ids.has(i)) { netGhostRemove(g); NET.ghosts.delete(i); netHud(); }
 }
 function netGuestTick(dt) {
   NET.sendT -= dt; if (NET.sendT > 0) return; NET.sendT = 0.1; const p = G.player;
-  NET.tx.send('host', { t: 'st', zk: NET.zk, x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...netAnimOut(p.anim), lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, df: Math.round(p.S.def), lv: p.level, gr: netMe().gr });
+  NET.tx.send('host', { t: 'st', fx: fxTake('p'), zk: NET.zk, x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...netAnimOut(p.anim), lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, df: Math.round(p.S.def), lv: p.level, gr: netMe().gr });
 }
 function netPuppetUpdate(m, dt) {
   const A = m.anim, p = G.player; A.t += dt; if (A.hurt > 0) A.hurt -= dt * 2.5;
@@ -187,7 +187,7 @@ function netGhostMake(id, name, cls, lvl, gr) {
   const rig = buildHumanoid(MODEL_PRESETS[cls] || MODEL_PRESETS.warden); const g = { id, name, cls, lvl, gr: '', rig, mesh: rig.root, anim: newAnim(), x: 0, z: 0, rot: 0, tx: 0, tz: 0, trot: 0, lf: 1, lm: 1, d: 0, cv: null, lab: null, lk: '' };
   scene.add(rig.root); netGhostGear(g, gr);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false })); sp.scale.set(2.2, 0.55, 1); sp.position.y = 2.55; sp.renderOrder = 999; rig.root.add(sp); g.cv = cv; g.tex = tex; g.lab = sp;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false })); sp.scale.set(3.0, 0.75, 1); sp.position.y = 2.7; sp.renderOrder = 999; rig.root.add(sp); g.cv = cv; g.tex = tex; g.lab = sp;
   netGhostLabel(g); return g;
 }
 function netGhostLabel(g) { const pct = g.d ? 0 : Math.max(0, Math.min(1, g.lf / Math.max(1, g.lm))), key = g.name + g.lvl + Math.round(pct * 40) + g.d; if (key === g.lk) return; g.lk = key;
@@ -202,7 +202,7 @@ function netGhostTick(g, dt) {
   if (g.d) { A.dead = true; A.deadT += dt; } else { A.dead = false; A.state = g.as || 'idle'; if (A.state === 'attack' || A.state === 'spin') A.atk = g.ak || 0; if (A.state === 'cast') A.cast = g.ak || 0; A.style = g.sy || A.style; A.speed = g.sp || 3; }
   g.mesh.position.set(g.x, 0, g.z); g.mesh.rotation.y = g.rot; animRig(g.rig, A, dt); netGhostLabel(g);
 }
-function netCastFX(s, x, z) { const c = NETCOL[s] || 0xffe0a0; try { FX.burst(x, 1, z, c, 40, 5, { size: 0.45 }); FX.ring(x, z, c, 2.2, 0.4); } catch (e) { } }
+function netCastFX(s, x, z) { return; const c = NETCOL[s] || 0xffe0a0; try { FX.burst(x, 1, z, c, 40, 5, { size: 0.45 }); FX.ring(x, z, c, 2.2, 0.4); } catch (e) { } }
 
 // ---------------- hooks into the game ----------------
 simStep = wrap(simStep, function (orig, dt) {

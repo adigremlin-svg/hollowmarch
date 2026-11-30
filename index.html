@@ -5829,7 +5829,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v47';
+const HM_VERSION = 'v48';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -6525,7 +6525,7 @@ function netHostMsg(id, d) {
     toast(`${P.name} joined the party.`, '#8fd18f'); AudioSys.play('quest', 0.6); netRescale(); netRender(); netHud(); return;
   }
   if (!P) return; P.seen = G.time;
-  if (d.t === 'st') { const pr = P.proxy; P.st = d; if (d.zk !== NET.zk) return; pr.x = d.x; pr.z = d.z; pr.dead = !!d.d; pr.def = d.df || pr.def; pr.lvl = d.lv || pr.lvl; pr.life = d.lf; pr.maxLife = d.lm; P.lvl = d.lv || P.lvl;
+  if (d.t === 'st') { const pr = P.proxy; if (d.fx) { if (d.zk === NET.zk) { fxReplay(d.fx); P.fxq = (P.fxq || []).concat(d.fx).slice(-120); } delete d.fx; } P.st = d; if (d.zk !== NET.zk) return; pr.x = d.x; pr.z = d.z; pr.dead = !!d.d; pr.def = d.df || pr.def; pr.lvl = d.lv || pr.lvl; pr.life = d.lf; pr.maxLife = d.lm; P.lvl = d.lv || P.lvl;
     if (d.gr && d.gr !== P.gr) { P.gr = d.gr; netGhostGear(P.g, d.gr); } netGhostState(P.g, d); return; }
   if (d.t === 'dm') { if (d.zk !== NET.zk) return; const m = G.zone.monsters.find(o => o.nid === d.n); if (m && !m.dead) { m.state = m.state === 'idle' ? 'chase' : m.state; damageMonster(m, d.p, P.proxy); } return; }
   if (d.t === 'cast') { netCastFX(d.s, d.x, d.z); for (const [oid] of NET.peers) if (oid !== id) NET.tx.send(oid, { t: 'cast', s: d.s, x: d.x, z: d.z }); return; }
@@ -6540,7 +6540,7 @@ function netHostTick(dt) {
   NET.sendT -= dt; if (NET.sendT > 0) return; NET.sendT = 0.1;
   const p = G.player, ms = G.zone.monsters;
   const me = { i: 'h', n: p.name, c: p.cls, lv: p.level, x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...netAnimOut(p.anim), lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, gr: netMe().gr };
-  const heroes = [me]; for (const P of NET.peers.values()) if (P.st) heroes.push({ i: P.id, n: P.name, c: P.cls, lv: P.lvl, ...P.st, t: undefined, zk: undefined });
+  me.fx = fxTake('p'); const heroes = [me]; for (const P of NET.peers.values()) if (P.st) { heroes.push({ i: P.id, n: P.name, c: P.cls, lv: P.lvl, ...P.st, t: undefined, zk: undefined, fx: P.fxq && P.fxq.length ? P.fxq : undefined }); P.fxq = null; }
   for (const [id, P] of NET.peers) {
     if (G.time - P.seen > 12) { netDropPeer(id, true); continue; }
     const px = P.proxy.x, pz = P.proxy.z, list = [], defs = [], gone = [];
@@ -6588,12 +6588,12 @@ function netGuestSnap(d) {
     m.tx = x; m.tz = zz; m.trot = rot; m.immune = !!imm; if (ml) m.maxLife = ml; m.nst = st; m.nk = k; m.seenT = G.time;
     if (life < 0) { if (!m.dead && !m._dying) { m._dying = true; m._netKill = true; try { killMonster(m, G.player); } finally { m._netKill = false; } } }
     else { if (m.dead) { m.dead = false; m._dying = false; m.anim = newAnim(); } m.life = Math.max(1, life); if (life > 0 && m.state === 'idle' && st) m.state = 'chase'; } }
-  const ids = new Set(); for (const h of d.h || []) { ids.add(h.i); let g = NET.ghosts.get(h.i); if (!g) { g = netGhostMake(h.i, h.n, h.c, h.lv, h.gr); g.x = h.x; g.z = h.z; NET.ghosts.set(h.i, g); netHud(); } if (h.gr !== g.gr) netGhostGear(g, h.gr); g.lvl = h.lv; netGhostState(g, h); }
+  const ids = new Set(); for (const h of d.h || []) { ids.add(h.i); let g = NET.ghosts.get(h.i); if (!g) { g = netGhostMake(h.i, h.n, h.c, h.lv, h.gr); g.x = h.x; g.z = h.z; NET.ghosts.set(h.i, g); netHud(); } if (h.gr !== g.gr) netGhostGear(g, h.gr); g.lvl = h.lv; netGhostState(g, h); if (h.fx) fxReplay(h.fx); }
   for (const [i, g] of NET.ghosts) if (!ids.has(i)) { netGhostRemove(g); NET.ghosts.delete(i); netHud(); }
 }
 function netGuestTick(dt) {
   NET.sendT -= dt; if (NET.sendT > 0) return; NET.sendT = 0.1; const p = G.player;
-  NET.tx.send('host', { t: 'st', zk: NET.zk, x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...netAnimOut(p.anim), lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, df: Math.round(p.S.def), lv: p.level, gr: netMe().gr });
+  NET.tx.send('host', { t: 'st', fx: fxTake('p'), zk: NET.zk, x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...netAnimOut(p.anim), lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, df: Math.round(p.S.def), lv: p.level, gr: netMe().gr });
 }
 function netPuppetUpdate(m, dt) {
   const A = m.anim, p = G.player; A.t += dt; if (A.hurt > 0) A.hurt -= dt * 2.5;
@@ -6610,7 +6610,7 @@ function netGhostMake(id, name, cls, lvl, gr) {
   const rig = buildHumanoid(MODEL_PRESETS[cls] || MODEL_PRESETS.warden); const g = { id, name, cls, lvl, gr: '', rig, mesh: rig.root, anim: newAnim(), x: 0, z: 0, rot: 0, tx: 0, tz: 0, trot: 0, lf: 1, lm: 1, d: 0, cv: null, lab: null, lk: '' };
   scene.add(rig.root); netGhostGear(g, gr);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false })); sp.scale.set(2.2, 0.55, 1); sp.position.y = 2.55; sp.renderOrder = 999; rig.root.add(sp); g.cv = cv; g.tex = tex; g.lab = sp;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false })); sp.scale.set(3.0, 0.75, 1); sp.position.y = 2.7; sp.renderOrder = 999; rig.root.add(sp); g.cv = cv; g.tex = tex; g.lab = sp;
   netGhostLabel(g); return g;
 }
 function netGhostLabel(g) { const pct = g.d ? 0 : Math.max(0, Math.min(1, g.lf / Math.max(1, g.lm))), key = g.name + g.lvl + Math.round(pct * 40) + g.d; if (key === g.lk) return; g.lk = key;
@@ -6625,7 +6625,7 @@ function netGhostTick(g, dt) {
   if (g.d) { A.dead = true; A.deadT += dt; } else { A.dead = false; A.state = g.as || 'idle'; if (A.state === 'attack' || A.state === 'spin') A.atk = g.ak || 0; if (A.state === 'cast') A.cast = g.ak || 0; A.style = g.sy || A.style; A.speed = g.sp || 3; }
   g.mesh.position.set(g.x, 0, g.z); g.mesh.rotation.y = g.rot; animRig(g.rig, A, dt); netGhostLabel(g);
 }
-function netCastFX(s, x, z) { const c = NETCOL[s] || 0xffe0a0; try { FX.burst(x, 1, z, c, 40, 5, { size: 0.45 }); FX.ring(x, z, c, 2.2, 0.4); } catch (e) { } }
+function netCastFX(s, x, z) { return; const c = NETCOL[s] || 0xffe0a0; try { FX.burst(x, 1, z, c, 40, 5, { size: 0.45 }); FX.ring(x, z, c, 2.2, 0.4); } catch (e) { } }
 
 // ---------------- hooks into the game ----------------
 simStep = wrap(simStep, function (orig, dt) {
@@ -6732,11 +6732,12 @@ window.__NET = { NET, netHost, netJoin, netStop, netOpen, dmg: (m, pkt) => damag
 // right after the swap, locally and to the Google account when signed in.
 const ONL = { on: false, want: false, hub: false, myId: '', players: new Map(), ghosts: new Map(), tx: null, sendT: 0, rosT: 0, chat: [], unread: 0, trade: null, retryT: null, MAXCHAT: 60 };
 const isTownZ = id => !!(ZONES[id] && ZONES[id].mood === 'town');
+const shareZ = id => !!(ZONES[id] && id !== 'rift'); // every map but the rifts is the same for all players
 const HUBID = 'hollowmarch-v1-world';
 
 // ---- shared towns: towns are built from one fixed seed so every player walks the same streets ----
 const TOWN_SEED = 424242;
-function withTownSeed(z, fn) { if (!z || !isTownZ(z.id || z)) return fn(); const s = G.seed; G.seed = TOWN_SEED; try { return fn(); } finally { G.seed = s; } }
+function withTownSeed(z, fn) { if (!z || !shareZ(z.id || z)) return fn(); const s = G.seed; G.seed = TOWN_SEED; try { return fn(); } finally { G.seed = s; } }
 generateZone = wrap(generateZone, function (orig, id) { return withTownSeed(id, () => orig(id)); });
 buildZone = wrap(buildZone, function (orig, z) { return withTownSeed(z, () => orig(z)); });
 populateZone = wrap(populateZone, function (orig, z) { return withTownSeed(z, () => orig(z)); });
@@ -6798,7 +6799,7 @@ function worldMe() { const p = G.player, an = netAnimOut(p.anim), W = p.equip.rh
 
 // ---- hub ----
 function worldHubMsg(from, d) {
-  if (d.t === 'me') { const P = ONL.players.get(from) || {}; const fresh = !ONL.players.has(from); Object.assign(P, d, { id: from, seen: Date.now() }); delete P.t; P.n = String(P.n || 'Hero').slice(0, 16); ONL.players.set(from, P); if (fresh) { worldSys(`${P.n} is online.`); worldRender(); worldBadge(); } return; }
+  if (d.t === 'me') { const P = ONL.players.get(from) || {}; const fresh = !ONL.players.has(from); const fx = d.fx; delete d.fx; Object.assign(P, d, { id: from, seen: Date.now() }); if (fx && fx.length) P.fx = (P.fx || []).concat(fx).slice(-120); delete P.t; P.n = String(P.n || 'Hero').slice(0, 16); ONL.players.set(from, P); if (fresh) { worldSys(`${P.n} is online.`); worldRender(); worldBadge(); } return; }
   if (d.t === 'chat') { const P = ONL.players.get(from); if (!P) return; const m = String(d.m || '').slice(0, 160); if (!m.trim()) return; const msg = { t: 'chat', i: from, f: P.n, m }; worldBroadcast(msg); worldChatIn(msg); return; }
   if (d.t === 'to') { const P = ONL.players.get(from); if (!P) return; if (d.i === ONL.myId) worldDirect(from, P.n, d.d); else ONL.tx.send(d.i, { t: 'from', i: from, n: P.n, d: d.d }); return; }
   if (d.t === 'bye') { worldDrop(from); return; }
@@ -6808,14 +6809,16 @@ function worldBroadcast(msg) { for (const id of ONL.players.keys()) ONL.tx.send(
 function worldRoster() { const me = worldMe(); const list = [[ONL.myId, me.n, me.c, me.lv, me.zn, me.pt]]; for (const [id, P] of ONL.players) list.push([id, P.n, P.c, P.lv, P.zn, P.pt || '']); return list; }
 function worldHubTick(dt) {
   const now = Date.now(); for (const [id, P] of ONL.players) if (now - P.seen > 15000) worldDrop(id);
-  ONL.sendT -= dt; if (ONL.sendT > 0) return; ONL.sendT = 0.25; ONL.rosT -= 0.25;
-  const me = { id: ONL.myId, ...worldMe() }, all = [me, ...ONL.players.values()];
+  ONL.sendT -= dt; if (ONL.sendT > 0) return; ONL.sendT = 0.2; ONL.rosT -= 0.2;
+  const me = { id: ONL.myId, ...worldMe(), fx: fxTake('w') }, all = [me, ...ONL.players.values()];
   const roster = ONL.rosT <= 0 ? worldRoster() : null; if (roster) ONL.rosT = 2;
-  for (const [id, P] of ONL.players) { const pos = isTownZ(P.zn) ? all.filter(o => o.id !== id && o.zn === P.zn).map(worldPos) : []; ONL.tx.send(id, { t: 'w', p: pos, pl: roster || undefined }); }
-  worldApplyPos(ONL.players.size ? [...ONL.players.values()].filter(o => G.zone && o.zn === G.zone.id && isTownZ(o.zn)).map(worldPos) : []);
+  for (const [id, P] of ONL.players) { const pos = shareZ(P.zn) ? all.filter(o => o.id !== id && o.zn === P.zn).map(worldPos) : []; ONL.tx.send(id, { t: 'w', p: pos, pl: roster || undefined }); }
+  const _keep = [...ONL.players.values()].map(P => [P, P.fx]);
+  worldApplyPos(ONL.players.size ? [...ONL.players.values()].filter(o => G.zone && o.zn === G.zone.id && shareZ(o.zn)).map(worldPos) : []);
+  for (const [P] of _keep) P.fx = null;
   if (roster) { ONL.roster = roster; worldRender(); worldBadge(); }
 }
-function worldPos(o) { return { i: o.id, n: o.n, c: o.c, lv: o.lv, x: o.x, z: o.z, r: o.r, a: o.a, k: o.k, sy: o.sy, sp: o.sp, lf: o.lf, lm: o.lm, d: o.d, gr: o.gr }; }
+function worldPos(o) { return { fx: o.fx && o.fx.length ? o.fx : undefined, i: o.id, n: o.n, c: o.c, lv: o.lv, x: o.x, z: o.z, r: o.r, a: o.a, k: o.k, sy: o.sy, sp: o.sp, lf: o.lf, lm: o.lm, d: o.d, gr: o.gr }; }
 
 // ---- client ----
 function worldClientMsg(d) {
@@ -6823,10 +6826,10 @@ function worldClientMsg(d) {
   if (d.t === 'chat') { worldChatIn(d); return; }
   if (d.t === 'from') { worldDirect(d.i, d.n, d.d); return; }
 }
-function worldClientTick(dt) { ONL.sendT -= dt; if (ONL.sendT > 0) return; const town = G.zone && isTownZ(G.zone.id); ONL.sendT = town ? 0.25 : 2; ONL.tx.send('hub', { t: 'me', ...worldMe() }); }
+function worldClientTick(dt) { ONL.sendT -= dt; if (ONL.sendT > 0) return; const town = G.zone && shareZ(G.zone.id); ONL.sendT = town ? 0.2 : 2; ONL.tx.send('hub', { t: 'me', ...worldMe(), fx: fxTake('w') }); }
 function worldApplyPos(list) {
-  const show = !NET.on() && G.zone && isTownZ(G.zone.id) && !inTitle; const ids = new Set();
-  if (show) for (const h of list) { ids.add(h.i); let g = ONL.ghosts.get(h.i); if (!g) { g = netGhostMake(h.i, h.n, h.c, h.lv, h.gr); g.x = h.x; g.z = h.z; ONL.ghosts.set(h.i, g); } if (h.gr !== g.gr) netGhostGear(g, h.gr); netGhostState(g, h); }
+  const show = G.zone && shareZ(G.zone.id) && !inTitle; const ids = new Set(); const party = netPartyNames();
+  if (show) for (const h of list) { if (party.has(h.n + '|' + h.c)) continue; ids.add(h.i); let g = ONL.ghosts.get(h.i); if (!g) { g = netGhostMake(h.i, h.n, h.c, h.lv, h.gr); g.x = h.x; g.z = h.z; ONL.ghosts.set(h.i, g); } if (h.gr !== g.gr) netGhostGear(g, h.gr); netGhostState(g, h); if (h.fx) fxReplay(h.fx); }
   for (const [i, g] of ONL.ghosts) if (!ids.has(i)) { netGhostRemove(g); ONL.ghosts.delete(i); }
 }
 function worldSend(to, d) { if (!ONL.on) return; if (ONL.hub) ONL.tx.send(to, { t: 'from', i: ONL.myId, n: G.player.name, d }); else ONL.tx.send('hub', { t: 'to', i: to, d }); }
@@ -6960,6 +6963,58 @@ try { for (const [a, b] of [['Online', 'Online'], ['Players online', 'Jucători 
   RO_PAT.unshift([/^(.+) is online\.$/, '$1 e online.'], [/^(.+) went offline\.$/, '$1 a ieșit offline.'], [/^(.+) wants to trade with you\.$/, '$1 vrea să facă trade cu tine.'], [/^(.+) invites you to their party\.$/, '$1 te invită în echipa lui.'], [/^Trade request sent to (.+)\.$/, 'Cerere de trade trimisă către $1.'], [/^Party invite sent to (.+)\.$/, 'Invitație trimisă către $1.'],
     [/^(.+) declined the trade\.$/, '$1 a refuzat trade-ul.'], [/^(.+) is busy\.$/, '$1 e ocupat.'], [/^(.+) cancelled the trade\.$/, '$1 a anulat trade-ul.'], [/^Trade with (.+) complete\. Your game is saved\.$/, 'Trade-ul cu $1 s-a încheiat. Jocul tău e salvat.']); } catch (e) { }
 window.__ONL = { ONL, onlineStart, onlineStop, worldOpen, worldTradeAsk, tradeToggle, tradeAccept, worldChatSend, worldInvite };
+// ===================== v48: one shared world (same maps for everyone, other heroes and their skills visible everywhere) =====================
+// Skill visuals: while your own skill runs, every effect it draws (bursts, rings, bolts, beams, scorch marks, telegraphs),
+// every projectile it fires and every sound it plays is recorded and sent to the other players, who replay them as
+// pure visuals around your hero. Replayed effects never deal damage.
+const FXREC = { depth: 0, skip: 0, q: { w: [], p: [] }, replaying: false };
+function fxOn() { return FXREC.depth > 0 && !FXREC.skip && !FXREC.replaying && ((typeof ONL !== 'undefined' && ONL.on) || NET.on()); }
+function fxPush(ev) { for (const k of ['w', 'p']) { const q = FXREC.q[k]; if (q.length < 200) q.push(ev); } }
+function fxTake(k) { const q = FXREC.q[k]; if (!q.length) return undefined; FXREC.q[k] = []; return q; }
+const fxN = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v;
+const fxCol = c => c && typeof c === 'object' && c.getHex ? c.getHex() : c;
+const fxO = o => { if (!o || typeof o !== 'object') return undefined; const r = {}; for (const k in o) { const v = o[k]; if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') r[k] = fxN(v); } return r; };
+function fxCtx(fn) { return function (...a) { FXREC.depth++; try { return fn.apply(this, a); } finally { FXREC.depth--; } }; }
+castSkillEffect = wrap(castSkillEffect, function (orig, p, ...a) { if (p !== G.player) return orig(p, ...a); FXREC.depth++; try { return orig(p, ...a); } finally { FXREC.depth--; } });
+startCast = wrap(startCast, function (orig, p, ...a) { if (p !== G.player) return orig(p, ...a); FXREC.depth++; try { return orig(p, ...a); } finally { FXREC.depth--; } });
+playerMeleeHit = wrap(playerMeleeHit, function (orig, ...a) { FXREC.depth++; try { return orig(...a); } finally { FXREC.depth--; } });
+later = wrap(later, function (orig, sec, fn) { return orig(sec, FXREC.depth > 0 ? fxCtx(fn) : fn); });
+FX.blood = wrap(FX.blood, function (orig, ...a) { FXREC.skip++; try { return orig.apply(this, a); } finally { FXREC.skip--; } });
+FX.bone = wrap(FX.bone, function (orig, ...a) { FXREC.skip++; try { return orig.apply(this, a); } finally { FXREC.skip--; } });
+FX.burst = wrap(FX.burst, function (orig, x, y, z, color, n, spd, o) { if (fxOn()) fxPush(['b', fxN(x), fxN(y), fxN(z), fxCol(color), Math.min(200, n | 0), fxN(spd), fxO(o)]); return orig.call(this, x, y, z, color, n, spd, o); });
+FX.ring = wrap(FX.ring, function (orig, x, z, color, r, dur, o) { if (fxOn()) fxPush(['r', fxN(x), fxN(z), fxCol(color), fxN(r), fxN(dur), fxO(o)]); return orig.call(this, x, z, color, r, dur, o); });
+FX.bolt = wrap(FX.bolt, function (orig, x1, y1, z1, x2, y2, z2, color) { if (fxOn()) fxPush(['l', fxN(x1), fxN(y1), fxN(z1), fxN(x2), fxN(y2), fxN(z2), fxCol(color)]); return orig.call(this, x1, y1, z1, x2, y2, z2, color); });
+FX.beam = wrap(FX.beam, function (orig, x, z, color) { if (fxOn()) fxPush(['m', fxN(x), fxN(z), fxCol(color)]); return orig.call(this, x, z, color); });
+FX.decal = wrap(FX.decal, function (orig, x, z, kind) { if (fxOn()) fxPush(['d', fxN(x), fxN(z), kind]); return orig.call(this, x, z, kind); });
+FX.telegraph = wrap(FX.telegraph, function (orig, x, z, r, dur, color, cb) { if (fxOn()) fxPush(['t', fxN(x), fxN(z), fxN(r), fxN(dur), fxCol(color)]); return orig.call(this, x, z, r, dur, color, cb); });
+AudioSys.play = wrap(AudioSys.play, function (orig, name, vol, x, z) { if (fxOn() && !/^(phurt|vhurt|vdie|error|click|gold|pickup|drop|level|quest)/.test(name)) { const p = G.player; fxPush(['s', name, fxN(vol ?? 1), fxN(x ?? p.x), fxN(z ?? p.z)]); } return orig.call(this, name, vol, x, z); });
+spawnProjectile = wrap(spawnProjectile, function (orig, o) { const r = orig(o); if (fxOn() && o && o.team === 'p') { const c = {}; for (const k of ['kind', 'x', 'y', 'z', 'dx', 'dz', 'speed', 'life', 'explode', 'scale', 'col', 'color', 'size']) if (typeof o[k] === 'number' || typeof o[k] === 'string') c[k] = fxN(o[k]); fxPush(['p', c]); } return r; });
+
+// ---- replay (visual only) ----
+const VISP = [];
+function fxReplay(list) {
+  if (!list || !list.length || !G.zone || inTitle) return; FXREC.replaying = true;
+  try { for (const e of list.slice(0, 200)) { try {
+    switch (e[0]) {
+      case 'b': FX.burst(e[1], e[2], e[3], e[4], e[5], e[6], e[7] || {}); break;
+      case 'r': FX.ring(e[1], e[2], e[3], e[4], e[5], e[6] || {}); break;
+      case 'l': FX.bolt(e[1], e[2], e[3], e[4], e[5], e[6], e[7]); break;
+      case 'm': FX.beam(e[1], e[2], e[3]); break;
+      case 'd': FX.decal(e[1], e[2], e[3]); break;
+      case 't': FX.telegraph(e[1], e[2], e[3], e[4], e[5], () => { }); break;
+      case 's': AudioSys.play(e[1], (e[2] || 1) * 0.7, e[3], e[4]); break;
+      case 'p': { const n = G.projectiles.length; const P = spawnProjectile({ ...e[1], team: 'v', owner: null, pkt: {} }); const i = G.projectiles.indexOf(P); if (i >= 0) G.projectiles.splice(i, 1); else if (G.projectiles.length > n) G.projectiles.pop(); if (P) { P.vis = true; VISP.push(P); } break; }
+    } } catch (err) { } } } finally { FXREC.replaying = false; }
+}
+function visProjTick(dt) {
+  for (let i = VISP.length - 1; i >= 0; i--) { const P = VISP[i]; P.t += dt; const s = P.speed * dt; P.x += P.dx * s; P.z += P.dz * s; if (P.mesh) P.mesh.position.set(P.x, P.y, P.z);
+    if (P.trail && Math.random() < 0.8) FX.add.emit(P.x + rnd(-.1, .1), P.y + rnd(-.1, .1), P.z + rnd(-.1, .1), rnd(-.3, .3), rnd(0, .6), rnd(-.3, .3), P.trail, P.kind === 'fireball' ? 0.55 : 0.3, 0.35);
+    if (P.t > P.life || !walkW(P.x, P.z)) { if (P.explode) { FX.burst(P.x, 1, P.z, 0xff7a20, 60, 7, { size: 0.5, life: 0.7 }); FX.ring(P.x, P.z, 0xff6a20, P.explode, 0.35); AudioSys.play('boom', 0.6, P.x, P.z); } if (P.mesh) scene.remove(P.mesh); VISP.splice(i, 1); } }
+}
+simStep = wrap(simStep, function (orig, dt) { orig(dt); if (VISP.length) visProjTick(dt); });
+changeZone = wrap(changeZone, function (orig, ...a) { for (const P of VISP) if (P.mesh) scene.remove(P.mesh); VISP.length = 0; return orig(...a); });
+function netPartyNames() { const s = new Set(); if (!NET.on()) return s; if (NET.host()) for (const P of NET.peers.values()) s.add(P.name + '|' + P.cls); else { for (const g of NET.ghosts.values()) s.add(g.name + '|' + g.cls); s.add(G.player.name + '|' + G.player.cls); } return s; }
+window.__FXR = { FXREC, fxReplay, VISP };
 // ===================== TOUCH CONTROLS (phones and tablets) =====================
 const TOUCH = {
   on: false, lastTouch: -1e9, joy: null, pinch: null, canvasId: null, held: {}, sheetFor: null,

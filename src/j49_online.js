@@ -5,11 +5,12 @@
 // right after the swap, locally and to the Google account when signed in.
 const ONL = { on: false, want: false, hub: false, myId: '', players: new Map(), ghosts: new Map(), tx: null, sendT: 0, rosT: 0, chat: [], unread: 0, trade: null, retryT: null, MAXCHAT: 60 };
 const isTownZ = id => !!(ZONES[id] && ZONES[id].mood === 'town');
+const shareZ = id => !!(ZONES[id] && id !== 'rift'); // every map but the rifts is the same for all players
 const HUBID = 'hollowmarch-v1-world';
 
 // ---- shared towns: towns are built from one fixed seed so every player walks the same streets ----
 const TOWN_SEED = 424242;
-function withTownSeed(z, fn) { if (!z || !isTownZ(z.id || z)) return fn(); const s = G.seed; G.seed = TOWN_SEED; try { return fn(); } finally { G.seed = s; } }
+function withTownSeed(z, fn) { if (!z || !shareZ(z.id || z)) return fn(); const s = G.seed; G.seed = TOWN_SEED; try { return fn(); } finally { G.seed = s; } }
 generateZone = wrap(generateZone, function (orig, id) { return withTownSeed(id, () => orig(id)); });
 buildZone = wrap(buildZone, function (orig, z) { return withTownSeed(z, () => orig(z)); });
 populateZone = wrap(populateZone, function (orig, z) { return withTownSeed(z, () => orig(z)); });
@@ -71,7 +72,7 @@ function worldMe() { const p = G.player, an = netAnimOut(p.anim), W = p.equip.rh
 
 // ---- hub ----
 function worldHubMsg(from, d) {
-  if (d.t === 'me') { const P = ONL.players.get(from) || {}; const fresh = !ONL.players.has(from); Object.assign(P, d, { id: from, seen: Date.now() }); delete P.t; P.n = String(P.n || 'Hero').slice(0, 16); ONL.players.set(from, P); if (fresh) { worldSys(`${P.n} is online.`); worldRender(); worldBadge(); } return; }
+  if (d.t === 'me') { const P = ONL.players.get(from) || {}; const fresh = !ONL.players.has(from); const fx = d.fx; delete d.fx; Object.assign(P, d, { id: from, seen: Date.now() }); if (fx && fx.length) P.fx = (P.fx || []).concat(fx).slice(-120); delete P.t; P.n = String(P.n || 'Hero').slice(0, 16); ONL.players.set(from, P); if (fresh) { worldSys(`${P.n} is online.`); worldRender(); worldBadge(); } return; }
   if (d.t === 'chat') { const P = ONL.players.get(from); if (!P) return; const m = String(d.m || '').slice(0, 160); if (!m.trim()) return; const msg = { t: 'chat', i: from, f: P.n, m }; worldBroadcast(msg); worldChatIn(msg); return; }
   if (d.t === 'to') { const P = ONL.players.get(from); if (!P) return; if (d.i === ONL.myId) worldDirect(from, P.n, d.d); else ONL.tx.send(d.i, { t: 'from', i: from, n: P.n, d: d.d }); return; }
   if (d.t === 'bye') { worldDrop(from); return; }
@@ -81,14 +82,16 @@ function worldBroadcast(msg) { for (const id of ONL.players.keys()) ONL.tx.send(
 function worldRoster() { const me = worldMe(); const list = [[ONL.myId, me.n, me.c, me.lv, me.zn, me.pt]]; for (const [id, P] of ONL.players) list.push([id, P.n, P.c, P.lv, P.zn, P.pt || '']); return list; }
 function worldHubTick(dt) {
   const now = Date.now(); for (const [id, P] of ONL.players) if (now - P.seen > 15000) worldDrop(id);
-  ONL.sendT -= dt; if (ONL.sendT > 0) return; ONL.sendT = 0.25; ONL.rosT -= 0.25;
-  const me = { id: ONL.myId, ...worldMe() }, all = [me, ...ONL.players.values()];
+  ONL.sendT -= dt; if (ONL.sendT > 0) return; ONL.sendT = 0.2; ONL.rosT -= 0.2;
+  const me = { id: ONL.myId, ...worldMe(), fx: fxTake('w') }, all = [me, ...ONL.players.values()];
   const roster = ONL.rosT <= 0 ? worldRoster() : null; if (roster) ONL.rosT = 2;
-  for (const [id, P] of ONL.players) { const pos = isTownZ(P.zn) ? all.filter(o => o.id !== id && o.zn === P.zn).map(worldPos) : []; ONL.tx.send(id, { t: 'w', p: pos, pl: roster || undefined }); }
-  worldApplyPos(ONL.players.size ? [...ONL.players.values()].filter(o => G.zone && o.zn === G.zone.id && isTownZ(o.zn)).map(worldPos) : []);
+  for (const [id, P] of ONL.players) { const pos = shareZ(P.zn) ? all.filter(o => o.id !== id && o.zn === P.zn).map(worldPos) : []; ONL.tx.send(id, { t: 'w', p: pos, pl: roster || undefined }); }
+  const _keep = [...ONL.players.values()].map(P => [P, P.fx]);
+  worldApplyPos(ONL.players.size ? [...ONL.players.values()].filter(o => G.zone && o.zn === G.zone.id && shareZ(o.zn)).map(worldPos) : []);
+  for (const [P] of _keep) P.fx = null;
   if (roster) { ONL.roster = roster; worldRender(); worldBadge(); }
 }
-function worldPos(o) { return { i: o.id, n: o.n, c: o.c, lv: o.lv, x: o.x, z: o.z, r: o.r, a: o.a, k: o.k, sy: o.sy, sp: o.sp, lf: o.lf, lm: o.lm, d: o.d, gr: o.gr }; }
+function worldPos(o) { return { fx: o.fx && o.fx.length ? o.fx : undefined, i: o.id, n: o.n, c: o.c, lv: o.lv, x: o.x, z: o.z, r: o.r, a: o.a, k: o.k, sy: o.sy, sp: o.sp, lf: o.lf, lm: o.lm, d: o.d, gr: o.gr }; }
 
 // ---- client ----
 function worldClientMsg(d) {
@@ -96,10 +99,10 @@ function worldClientMsg(d) {
   if (d.t === 'chat') { worldChatIn(d); return; }
   if (d.t === 'from') { worldDirect(d.i, d.n, d.d); return; }
 }
-function worldClientTick(dt) { ONL.sendT -= dt; if (ONL.sendT > 0) return; const town = G.zone && isTownZ(G.zone.id); ONL.sendT = town ? 0.25 : 2; ONL.tx.send('hub', { t: 'me', ...worldMe() }); }
+function worldClientTick(dt) { ONL.sendT -= dt; if (ONL.sendT > 0) return; const town = G.zone && shareZ(G.zone.id); ONL.sendT = town ? 0.2 : 2; ONL.tx.send('hub', { t: 'me', ...worldMe(), fx: fxTake('w') }); }
 function worldApplyPos(list) {
-  const show = !NET.on() && G.zone && isTownZ(G.zone.id) && !inTitle; const ids = new Set();
-  if (show) for (const h of list) { ids.add(h.i); let g = ONL.ghosts.get(h.i); if (!g) { g = netGhostMake(h.i, h.n, h.c, h.lv, h.gr); g.x = h.x; g.z = h.z; ONL.ghosts.set(h.i, g); } if (h.gr !== g.gr) netGhostGear(g, h.gr); netGhostState(g, h); }
+  const show = G.zone && shareZ(G.zone.id) && !inTitle; const ids = new Set(); const party = netPartyNames();
+  if (show) for (const h of list) { if (party.has(h.n + '|' + h.c)) continue; ids.add(h.i); let g = ONL.ghosts.get(h.i); if (!g) { g = netGhostMake(h.i, h.n, h.c, h.lv, h.gr); g.x = h.x; g.z = h.z; ONL.ghosts.set(h.i, g); } if (h.gr !== g.gr) netGhostGear(g, h.gr); netGhostState(g, h); if (h.fx) fxReplay(h.fx); }
   for (const [i, g] of ONL.ghosts) if (!ids.has(i)) { netGhostRemove(g); ONL.ghosts.delete(i); }
 }
 function worldSend(to, d) { if (!ONL.on) return; if (ONL.hub) ONL.tx.send(to, { t: 'from', i: ONL.myId, n: G.player.name, d }); else ONL.tx.send('hub', { t: 'to', i: to, d }); }
