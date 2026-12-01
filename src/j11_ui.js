@@ -108,7 +108,7 @@ const UI = {
         const it = G.held.it; let next = null; if (r.swap) { next = r.swap.it; grid.remove(next); } grid.add(it, x, y); AudioSys.play('drop', 0.5); this.setHeld(next, kind); this.dirty = true; recalc(G.player); return;
       }
       if (!hit) return;
-      if (e.button === 2) { this.useItem(hit.it, grid); return; }
+      if (e.button === 2) { if (this.open_.vendor && kind === 'inv' && typeof rightSell === 'function') { rightSell(hit.it, grid); return; } this.useItem(hit.it, grid); return; }
       if (e.shiftKey && kind === 'inv' && BASES[hit.it.base].slot === 'potion') { if (addToBelt(hit.it)) { grid.remove(hit.it); this.dirty = true; } return; }
       if (e.ctrlKey && this.open_.cube && (kind === 'inv' || kind === 'cube')) { const other = kind === 'inv' ? G.player.crucible : G.player.inv; if (other.autoAdd(hit.it)) { grid.remove(hit.it); this.dirty = true; } return; }
       if (e.ctrlKey && (this.open_.stash || this.open_.vendor)) { if (this.open_.vendor && kind === 'inv') { grid.remove(hit.it); this.setHeld(hit.it); this.sell(); return; } const other = kind === 'inv' ? G.player.stash : G.player.inv; if (other.autoAdd(hit.it)) { grid.remove(hit.it); this.dirty = true; } return; }
