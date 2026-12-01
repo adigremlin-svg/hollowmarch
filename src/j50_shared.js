@@ -50,3 +50,4 @@ simStep = wrap(simStep, function (orig, dt) { orig(dt); if (VISP.length) visProj
 changeZone = wrap(changeZone, function (orig, ...a) { for (const P of VISP) if (P.mesh) scene.remove(P.mesh); VISP.length = 0; return orig(...a); });
 function netPartyNames() { const s = new Set(); if (!NET.on()) return s; if (NET.host()) for (const P of NET.peers.values()) s.add(P.name + '|' + P.cls); else { for (const g of NET.ghosts.values()) s.add(g.name + '|' + g.cls); s.add(G.player.name + '|' + G.player.cls); } return s; }
 window.__FXR = { FXREC, fxReplay, VISP };
+window.__DATA = { ZONES, MONSTERS, QUESTS, SETS };
