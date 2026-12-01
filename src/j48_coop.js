@@ -50,7 +50,7 @@ function netTransport(isHost, code, ev) {
 // ---------------- start / stop ----------------
 function netCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
 function netHost() {
-  if (NET.on() || !G.player) return; if (G.zone && G.zone.id === 'rift') { toast('Open the party outside a rift.', '#d77'); return; } NET.role = 'host'; NET.code = netCode(); NET.myId = 'h'; NET.status = 'Opening the party…'; NET.zk++;
+  if (NET.on() || !G.player) return; if (typeof ONL !== 'undefined' && ONL.on) { toast('Online, everyone on the same map already plays together.', '#c9a463'); return; } if (G.zone && G.zone.id === 'rift') { toast('Open the party outside a rift.', '#d77'); return; } NET.role = 'host'; NET.code = netCode(); NET.myId = 'h'; NET.status = 'Opening the party…'; NET.zk++;
   NET.tx = netTransport(true, NET.code, {
     ready: () => { NET.status = 'Party open. Share the code.'; netRender(); },
     join: id => { /* waits for hello */ },
@@ -63,13 +63,13 @@ function netHost() {
 }
 function netJoin(code) {
   code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 4) { toast('The party code has 4 letters.', '#d77'); return; }
-  if (NET.on() || !G.player) return; NET.role = 'guest'; NET.code = code; NET.status = 'Looking for the party…'; NET.mySeed = G.seed;
+  if (NET.on() || !G.player) return; if (typeof ONL !== 'undefined' && ONL.on) { toast('Online, everyone on the same map already plays together.', '#c9a463'); return; } NET.role = 'guest'; NET.code = code; NET.status = 'Looking for the party…'; NET.mySeed = G.seed;
   NET.tx = netTransport(false, code, {
     ready: id => { NET.myId = id; },
     open: () => { NET.status = 'Connected. Waiting for the leader…'; netRender(); NET.tx.send('host', { t: 'hello', ...netMe() }); },
     msg: (id, d) => netGuestMsg(d),
-    leave: () => { toast('The party leader left. You are back in your own world.', '#d7a'); netStop(); },
-    error: e => { const msg = netErr(e); toast(msg, '#d77'); netStop(true); NET.status = msg; netRender(); },
+    leave: () => { if (NET.auto) { netPromote(); return; } toast('The party leader left. You are back in your own world.', '#d7a'); netStop(); },
+    error: e => { if (NET.auto) { netQuit(); return; } const msg = netErr(e); toast(msg, '#d77'); netStop(true); NET.status = msg; netRender(); },
   });
   netRender();
 }
@@ -122,7 +122,7 @@ function netHostTick(dt) {
     if (G.time - P.seen > 12) { netDropPeer(id, true); continue; }
     const px = P.proxy.x, pz = P.proxy.z, list = [], defs = [], gone = [];
     for (const m of ms) { if (!m.nid) m.nid = NET.nid++; const near = Math.hypot(m.x - px, m.z - pz) < 44 || Math.hypot(m.x - p.x, m.z - p.z) < 30;
-      if (!near && !P.known.has(m.nid)) continue;
+      if (!near && !P.known.has(m.nid) && !NET.auto) continue;
       if (!P.known.has(m.nid)) { P.known.add(m.nid); defs.push([m.nid, m.kind, m.lvl, m.name, (m.champ ? 1 : 0) | (m.unique ? 2 : 0) | (m.thrall ? 4 : 0), m.mods, m.tag || '', m.maxLife, m.dmg, r1(m.x), r1(m.z)]); }
       if (!near && !m.dead) continue;
       const A = m.anim; list.push([m.nid, r1(m.x), r1(m.z), Math.round(m.rot * 100) / 100, m.dead ? -1 : Math.max(0, Math.round(m.life)), NST[A.state] || 0, Math.round(((A.state === 'cast' ? A.cast : A.atk) || 0) * 100) / 100, m.immune ? 1 : 0, m.maxLife]); }
@@ -134,6 +134,9 @@ function netAnimOut(A) { return { a: A.state || 'idle', k: Math.round(((A.state 
 
 // ---------------- guest ----------------
 function netGuestMsg(d) {
+  if (d.t === 'welcome' && NET.auto) { if (!G.zone || d.id !== G.zone.id) { netQuit(); return; } NET.status = 'In the party.'; netGuestZone(d); netHud(); return; }
+  if (d.t === 'zone' && NET.auto) { if (!G.zone || d.id !== G.zone.id) { netQuit(); return; } if (d.zk !== NET.zk) { NET.status = 'In the party.'; netGuestZone(d); netHud(); } return; }
+  if (d.t === 'bye' && NET.auto) { netPromote(); return; }
   if (d.t === 'welcome') { NET.code = d.code; NET.status = 'In the party.'; toast('You joined the party. The leader\'s world is yours now.', '#8fd18f'); AudioSys.play('quest', 0.6);
     for (const k in G.zones) { const z = G.zones[k]; if (z.group) scene.remove(z.group); } G.zones = {}; netGuestZone(d); netRender(); netHud(); return; }
   if (d.t === 'zone') { netGuestZone(d); return; }
@@ -142,14 +145,16 @@ function netGuestMsg(d) {
   if (d.t === 'note') { toast(d.m, '#c9a463'); return; }
   if (d.zk !== undefined && d.zk !== NET.zk) return;
   if (d.t === 'snap') netGuestSnap(d);
-  else if (d.t === 'kill') { const m = NET.puppets.get(d.n); if (m && !m.dead) { m._netKill = true; m.x = d.x ?? m.x; m.z = d.z ?? m.z; try { killMonster(m, G.player); } finally { m._netKill = false; } } }
+  else if (d.t === 'kill') { const m = NET.puppets.get(d.n); if (m && !m.dead && NET.auto && Math.hypot(m.x - G.player.x, m.z - G.player.z) > 45) { netPuppetDie(m); return; } if (m && !m.dead) { m._netKill = true; m.x = d.x ?? m.x; m.z = d.z ?? m.z; try { killMonster(m, G.player); } finally { m._netKill = false; } } }
   else if (d.t === 'hit') { const p = G.player, m = NET.puppets.get(d.n) || null; if (p.dead) return; if (Math.random() * 100 < p.S.block) { AudioSys.play('block', 0.8); UI.floatText(p.x, 2.2, p.z, 'block', '#ccc'); return; } damagePlayer(d.p, m); }
   else if (d.t === 'proj') { const m = NET.puppets.get(d.n); spawnProjectile({ ...d.o, owner: m || { type: 'monster', x: d.o.x, z: d.o.z, status: null }, team: 'm' }); }
   else if (d.t === 'tg') { const m = NET.puppets.get(d.n); FX.telegraph(d.x, d.z, d.r, d.d, d.c, () => { const p = G.player; if (!p.dead && m && Math.hypot(p.x - d.x, p.z - d.z) < d.r + p.rad) { const dm = m.dmg || [5, 9]; damagePlayer({ phys: Math.round((dm[0] + dm[1]) * 0.8) }, m); } }); }
   else if (d.t === 'cast') netCastFX(d.s, d.x, d.z);
 }
 function netGuestZone(d) {
-  const p = G.player; NET.zk = d.zk; NET.rs = d.rs; G.seed = d.seed;
+  const p = G.player; NET.zk = d.zk; NET.rs = d.rs;
+  if (NET.auto) { for (const m of G.zone.monsters) G.zone.group.remove(m.mesh); G.zone.monsters = []; NET.puppets.clear(); return; }
+  G.seed = d.seed;
   if (d.id === 'rift' && G.zones.rift) { if (G.zones.rift.group) scene.remove(G.zones.rift.group); delete G.zones.rift; }
   NET._force = true; try { changeZone(d.id, 'xy', { x: d.x + rnd(-1, 1), z: d.z + rnd(-1, 1) }); } finally { NET._force = false; }
   for (const m of G.zone.monsters) G.zone.group.remove(m.mesh); G.zone.monsters = []; NET.puppets.clear();
@@ -235,6 +240,7 @@ FX.telegraph = wrap(FX.telegraph, function (orig, x, z, r, dur, color, onDone) {
   return res; });
 startCast = wrap(startCast, function (orig, p, skill, x, z, target) { const ok = orig(p, skill, x, z, target); if (ok && NET.on() && p === G.player && skill !== 'attack') { if (NET.host()) { for (const id of NET.peers.keys()) NET.tx.send(id, { t: 'cast', s: skill, x: r1(x), z: r1(z) }); } else NET.tx.send('host', { t: 'cast', s: skill, x: r1(x), z: r1(z) }); } return ok; });
 changeZone = wrap(changeZone, function (orig, id, entry, opt = {}) {
+  if (NET.auto && !NET._force) { netQuit(); return orig(id, entry, opt); }
   if (NET.guest() && !NET._force) {
     if (NET._respawn) { const L = NET.ghosts.get('h'); const p = G.player; if (L) { p.x = L.x + rnd(-1, 1); p.z = L.z + rnd(-1, 1); } return; }
     NET.tx.send('host', { t: 'tr', id, e: entry, o: opt }); toast('The party travels together…', '#c9a463'); return; }
@@ -245,7 +251,7 @@ changeZone = wrap(changeZone, function (orig, id, entry, opt = {}) {
 });
 // rift layouts use a random seed; in a party the leader's seed is shared so every hero walks the same rift
 generateZone = wrap(generateZone, function (orig, id) { if (!NET.on() || id !== 'rift') return orig(id); const R = RNG(NET.rs || 1), mr = Math.random; Math.random = R; try { return orig(id); } finally { Math.random = mr; } });
-respawn = wrap(respawn, function (orig, ...a) { if (!NET.guest()) return orig(...a); NET._respawn = true; try { return orig(...a); } finally { NET._respawn = false; } });
+respawn = wrap(respawn, function (orig, ...a) { if (NET.auto) { netQuit(); return orig(...a); } if (!NET.guest()) return orig(...a); NET._respawn = true; try { return orig(...a); } finally { NET._respawn = false; } });
 // a guest's save keeps their own world seed
 saveGame = wrap(saveGame, function (orig, ...a) { if (!NET.guest()) return orig(...a); const s = G.seed; G.seed = NET.mySeed || s; try { return orig(...a); } finally { G.seed = s; } });
 showTitle = wrap(showTitle, function (orig, ...a) { if (NET.on()) netStop(true); return orig(...a); });
@@ -275,7 +281,7 @@ function netHud() {
   let h = $('#partyHud'); if (!NET.on()) { if (h) h.remove(); return; }
   if (!h) { h = document.createElement('div'); h.id = 'partyHud'; document.body.appendChild(h); h.onclick = netOpen; }
   const list = NET.host() ? [...NET.peers.values()].map(P => P.g) : [...NET.ghosts.values()];
-  h.innerHTML = `<div class="ph-t">${LANGX.tr('Party')} · ${NET.code}</div>` + list.filter(Boolean).map(g => `<div class="ph-r" data-i="${esc(g.id)}"><span>${esc(g.name)}</span><i><b style="width:0%"></b></i></div>`).join('');
+  h.innerHTML = `<div class="ph-t">${NET.auto ? LANGX.tr('Here with you') : LANGX.tr('Party') + ' · ' + NET.code}</div>` + list.filter(Boolean).map(g => `<div class="ph-r" data-i="${esc(g.id)}"><span>${esc(g.name)}</span><i><b style="width:0%"></b></i></div>`).join('');
 }
 setInterval(() => { const h = $('#partyHud'); if (!h || !NET.on()) return; const list = NET.host() ? [...NET.peers.values()].map(P => P.g) : [...NET.ghosts.values()];
   for (const g of list) { if (!g) continue; const r = h.querySelector(`[data-i="${CSS.escape(g.id)}"] b`); if (r) { r.style.width = (g.d ? 0 : Math.max(0, Math.min(100, g.lf / Math.max(1, g.lm) * 100))) + '%'; } } }, 300);
@@ -302,3 +308,43 @@ try { for (const [a, b] of [['Party', 'Party'], ['Co-op party', 'Joc în echipă
   ["You joined the party. The leader's world is yours now.", 'Ai intrat în echipă. Acum joci în lumea liderului.'], ['The party leader left. You are back in your own world.', 'Liderul a plecat. Te-ai întors în lumea ta.'], ['The party leader closed the party.', 'Liderul a închis echipa.'], ['The leader is down. Wait for them to rise.', 'Liderul a căzut. Așteaptă să se ridice.']]) LANGX.map.set(a, b);
   RO_PAT.unshift([/^(.+) joined the party\.$/, '$1 a intrat în echipă.'], [/^(.+) left the party\.$/, '$1 a ieșit din echipă.'], [/^(.+) lost the connection\.$/, '$1 a pierdut conexiunea.'], [/^(.+) leads the party onward\.$/, '$1 duce echipa mai departe.']); } catch (e) { }
 window.__NET = { NET, netHost, netJoin, netStop, netOpen, dmg: (m, pkt) => damageMonster(m, pkt, G.player) };
+
+// ---------------- automatic shared maps (online world) ----------------
+// Online, the world relay names one player per map as its "keeper" (the first to arrive). Everyone else on that map joins
+// the keeper's game automatically, so all heroes on a map fight the same monsters. When the keeper leaves the map,
+// the others keep the monsters and the relay names a new keeper.
+function netHostAuto(code) {
+  if (NET.on() || !G.player) return; NET.auto = true; NET.role = 'host'; NET.code = code; NET.myId = 'h'; NET.status = 'In the party.'; NET.zk++; NET.MAXP = 8;
+  NET.tx = netTransport(true, code, { ready: () => { }, join: () => { }, msg: (id, d) => netHostMsg(id, d), leave: id => netDropPeer(id, true),
+    error: e => { console.warn('map keeper', e && e.type); netQuit(); } });
+  for (const m of G.zone.monsters) if (!m.nid) m.nid = NET.nid++; netHud();
+}
+function netJoinAuto(code) {
+  if (NET.on() || !G.player) return; NET.auto = true; NET.role = 'guest'; NET.code = code; NET.status = 'Joining…'; NET.MAXP = 8;
+  NET.tx = netTransport(false, code, { ready: id => { NET.myId = id; }, open: () => NET.tx.send('host', { t: 'hello', ...netMe() }), msg: (id, d) => netGuestMsg(d),
+    leave: () => netPromote(), error: e => { console.warn('map join', e && e.type); netQuit(); } });
+}
+// leave the shared map quietly (no travel, no messages to the player)
+function netQuit() {
+  if (!NET.on()) { NET.auto = false; return; }
+  try { if (NET.host()) for (const id of NET.peers.keys()) NET.tx.send(id, { t: 'bye' }); else NET.tx.send('host', { t: 'bye' }); } catch (e) { }
+  const tx = NET.tx; setTimeout(() => { try { tx && tx.close(); } catch (e) { } }, 150);
+  for (const g of NET.ghosts.values()) netGhostRemove(g); NET.ghosts.clear();
+  for (const P of NET.peers.values()) if (P.g) netGhostRemove(P.g); NET.peers.clear();
+  const wasGuest = NET.guest(); NET.role = null; NET.tx = null; NET.auto = false; NET.authId = ''; NET.MAXP = 4;
+  if (wasGuest && G.zone) netPromoteMonsters(); else NET.puppets.clear();
+  if (G.zone) netRescale(); netHud();
+}
+// the puppets I was shown become my own monsters, so the fight goes on
+function netPromoteMonsters() { for (const m of NET.puppets.values()) { m.puppet = false; delete m.tx; delete m.tz; delete m.trot; m._base = 0; if (!m.dead) { m.busy = 0; m.onFire = null; m.home = [m.x, m.z]; } } NET.puppets.clear(); }
+function netPromote() { if (!NET.auto) return; netQuit(); if (typeof ONL !== 'undefined') ONL.authT = 0; }
+function netPuppetDie(m) { m.dead = true; m.life = 0; m.anim.dead = true; m.anim.deadT = 0; m.deathT = G.time; }
+// the world relay tells me who keeps my map
+function netAuth(au, myWorldId) {
+  if (!G.player || inTitle || !G.zone) return; const want = au || '';
+  if (!want) { if (NET.auto) netQuit(); NET.authId = ''; return; }
+  if (want === myWorldId) { if (NET.auto && NET.host()) return; if (NET.auto) netQuit(); NET.authId = want; netHostAuto('Z' + myWorldId.replace(/[^A-Za-z0-9]/g, '').slice(0, 24)); return; }
+  if (NET.auto && NET.guest() && NET.authId === want) return;
+  if (NET.on() && !NET.auto) return; // a manual party is running
+  if (NET.auto) netQuit(); NET.authId = want; netJoinAuto('Z' + want.replace(/[^A-Za-z0-9]/g, '').slice(0, 24));
+}

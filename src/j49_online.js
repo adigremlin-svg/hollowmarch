@@ -58,7 +58,7 @@ function onlineStart() {
   });
 }
 function onlineStop(keepWant) {
-  if (!keepWant) { ONL.want = false; clearTimeout(ONL.retryT); }
+  if (!keepWant) { ONL.want = false; clearTimeout(ONL.retryT); if (NET.auto) netQuit(); }
   if (ONL.trade) tradeCancel('Connection lost.', true);
   try { ONL.tx && ONL.tx.close(); } catch (e) { } ONL.tx = null; ONL.on = false; ONL.hub = false;
   for (const g of ONL.ghosts.values()) netGhostRemove(g); ONL.ghosts.clear(); ONL.players.clear(); worldRender(); worldBadge();
@@ -68,7 +68,7 @@ function onlineAuto() { const pref = onlinePref(); if (pref === '0') return fals
 
 // ---- my state ----
 function worldMe() { const p = G.player, an = netAnimOut(p.anim), W = p.equip.rh, S = p.equip.lh;
-  return { n: p.name, c: p.cls, lv: p.level, zn: G.zone ? G.zone.id : '', x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...an, lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, gr: (W ? W.base : '') + '|' + (S ? S.base : ''), pt: NET.host() ? NET.code : '' }; }
+  return { n: p.name, c: p.cls, lv: p.level, zn: G.zone ? G.zone.id : '', x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...an, lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, gr: (W ? W.base : '') + '|' + (S ? S.base : ''), pt: NET.host() && !NET.auto ? NET.code : '', zt: ONL.zt || 0 }; }
 
 // ---- hub ----
 function worldHubMsg(from, d) {
@@ -85,17 +85,22 @@ function worldHubTick(dt) {
   ONL.sendT -= dt; if (ONL.sendT > 0) return; ONL.sendT = 0.2; ONL.rosT -= 0.2;
   const me = { id: ONL.myId, ...worldMe(), fx: fxTake('w') }, all = [me, ...ONL.players.values()];
   const roster = ONL.rosT <= 0 ? worldRoster() : null; if (roster) ONL.rosT = 2;
-  for (const [id, P] of ONL.players) { const pos = shareZ(P.zn) ? all.filter(o => o.id !== id && o.zn === P.zn).map(worldPos) : []; ONL.tx.send(id, { t: 'w', p: pos, pl: roster || undefined }); }
+  const au = worldKeepers(all);
+  for (const [id, P] of ONL.players) { const pos = shareZ(P.zn) ? all.filter(o => o.id !== id && o.zn === P.zn).map(worldPos) : []; ONL.tx.send(id, { t: 'w', p: pos, pl: roster || undefined, au: au[P.zn] && au[P.zn] !== '-' ? au[P.zn] : '' }); }
+  netAuth(au[me.zn] && au[me.zn] !== '-' ? au[me.zn] : '', ONL.myId);
   const _keep = [...ONL.players.values()].map(P => [P, P.fx]);
   worldApplyPos(ONL.players.size ? [...ONL.players.values()].filter(o => G.zone && o.zn === G.zone.id && shareZ(o.zn)).map(worldPos) : []);
   for (const [P] of _keep) P.fx = null;
   if (roster) { ONL.roster = roster; worldRender(); worldBadge(); }
 }
+// one keeper per map with monsters: the hero who arrived first (ties by id). Maps with a single hero need none.
+function worldKeepers(all) { const by = {}; for (const o of all) { if (!o.zn || !shareZ(o.zn) || isTownZ(o.zn)) continue; (by[o.zn] = by[o.zn] || []).push(o); }
+  const au = {}; for (const zn in by) { const L = by[zn]; if (L.length < 2) { au[zn] = '-'; continue; } L.sort((a, b) => (a.zt || 0) - (b.zt || 0) || (a.id < b.id ? -1 : 1)); au[zn] = L[0].id; } return au; }
 function worldPos(o) { return { fx: o.fx && o.fx.length ? o.fx : undefined, i: o.id, n: o.n, c: o.c, lv: o.lv, x: o.x, z: o.z, r: o.r, a: o.a, k: o.k, sy: o.sy, sp: o.sp, lf: o.lf, lm: o.lm, d: o.d, gr: o.gr }; }
 
 // ---- client ----
 function worldClientMsg(d) {
-  if (d.t === 'w') { worldApplyPos(d.p || []); if (d.pl) { const had = new Set((ONL.roster || []).map(r => r[0])); ONL.roster = d.pl; if (ONL.rosterSeen) for (const r of d.pl) if (!had.has(r[0]) && r[0] !== ONL.myId) worldSys(`${r[1]} is online.`); ONL.rosterSeen = true; worldRender(); worldBadge(); } return; }
+  if (d.t === 'w') { worldApplyPos(d.p || []); try { netAuth(d.au || '', ONL.myId); } catch (e) { console.warn('keeper', e); } if (d.pl) { const had = new Set((ONL.roster || []).map(r => r[0])); ONL.roster = d.pl; if (ONL.rosterSeen) for (const r of d.pl) if (!had.has(r[0]) && r[0] !== ONL.myId) worldSys(`${r[1]} is online.`); ONL.rosterSeen = true; worldRender(); worldBadge(); } return; }
   if (d.t === 'chat') { worldChatIn(d); return; }
   if (d.t === 'from') { worldDirect(d.i, d.n, d.d); return; }
 }
@@ -186,13 +191,13 @@ UI.closeAll = wrap(UI.closeAll, function (orig, ...a) { if (ONL.trade && !ONL.tr
 // ---- the online window ----
 function worldRender() {
   const el = $('#pWorld'); if (!el || el.hidden) return; ONL.unread = 0; worldBadge();
-  const rows = (ONL.roster || []).filter(r => r[0] !== ONL.myId).map(([id, n, c, lv, zn, pt]) => `<div class="wrow"><div><b>${esc(n)}</b> <span>${esc(CLASSES[c] ? CLASSES[c].name : '')} · ${lv} · ${esc(ZONES[zn] ? ZONES[zn].name : '')}${pt ? ' · ' + LANGX.tr('in a party') : ''}</span></div><div class="wact"><button class="btn" data-tr="${esc(id)}" data-n="${esc(n)}">${LANGX.tr('Trade')}</button><button class="btn" data-inv="${esc(id)}" data-n="${esc(n)}">${LANGX.tr('Invite')}</button></div></div>`);
+  const rows = (ONL.roster || []).filter(r => r[0] !== ONL.myId).map(([id, n, c, lv, zn, pt]) => `<div class="wrow"><div><b>${esc(n)}</b> <span>${esc(CLASSES[c] ? CLASSES[c].name : '')} · ${lv} · ${esc(ZONES[zn] ? ZONES[zn].name : '')}${pt ? ' · ' + LANGX.tr('in a party') : ''}</span></div><div class="wact"><button class="btn" data-tr="${esc(id)}" data-n="${esc(n)}">${LANGX.tr('Trade')}</button></div></div>`);
   el.innerHTML = `<button class="x" data-close>×</button><h2>${LANGX.tr('Online')}</h2>
    <div class="wstat">${ONL.on ? `${LANGX.tr('Players online')}: <b>${(ONL.roster || []).length || 1}</b>` : LANGX.tr(ONL.want ? 'Connecting…' : 'You are offline.')}</div>
    ${ONL.on ? `<div class="wlist">${rows.join('') || `<div class="wempty">${LANGX.tr('No one else is online right now.')}</div>`}</div>
    <div class="wchat" id="wChat"></div><div class="win"><input id="wMsg" maxlength="160" placeholder="${LANGX.tr('Say something…')}" autocomplete="off"><button class="btn" id="bWSend">${LANGX.tr('Send')}</button></div>` : ''}
    <div class="wbtns"><button class="btn" id="bWOn">${LANGX.tr(ONL.want ? 'Go offline' : 'Go online')}</button></div>
-   <div class="whint">${LANGX.tr('Everyone plays their own game and keeps their own save. In towns you see the other players. Trades save both games right away.')}</div>`;
+   <div class="whint">${LANGX.tr('Everyone keeps their own hero and save. Heroes on the same map see each other and fight the same monsters. Trades save both games right away.')}</div>`;
   el.querySelector('[data-close]').onclick = () => { el.hidden = true; };
   $('#bWOn').onclick = () => { AudioSys.play('click'); if (ONL.want) { onlineStop(); try { localStorage.setItem('hollowmarch_online', '0'); } catch (e) { } } else { try { localStorage.setItem('hollowmarch_online', '1'); } catch (e) { } onlineStart(); } worldRender(); };
   el.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { el.hidden = true; worldTradeAsk(b.dataset.tr, b.dataset.n); });
@@ -206,7 +211,7 @@ function worldBadge() { const b = $('#bWorld'); if (!b) return; const n = ONL.on
 
 // ---- hooks ----
 simStep = wrap(simStep, function (orig, dt) { orig(dt); if (!ONL.on || !ONL.tx || !G.zone) return; try { if (ONL.hub) worldHubTick(dt); else worldClientTick(dt); } catch (e) { console.warn('online tick', e); } for (const g of ONL.ghosts.values()) netGhostTick(g, dt); });
-changeZone = wrap(changeZone, function (orig, ...a) { const r = orig(...a); for (const g of ONL.ghosts.values()) netGhostRemove(g); ONL.ghosts.clear(); if (ONL.trade && G.zone && !isTownZ(G.zone.id)) tradeCancel('Trades happen in town.'); ONL.sendT = 0; return r; });
+changeZone = wrap(changeZone, function (orig, ...a) { const r = orig(...a); ONL.zt = Date.now(); for (const g of ONL.ghosts.values()) netGhostRemove(g); ONL.ghosts.clear(); if (ONL.trade && G.zone && !isTownZ(G.zone.id)) tradeCancel('Trades happen in town.'); ONL.sendT = 0; return r; });
 beginGame = wrap(beginGame, function (orig, ...a) { const r = orig(...a); if (onlineAuto()) setTimeout(() => { if (G.player && !inTitle) onlineStart(); }, 800); return r; });
 showTitle = wrap(showTitle, function (orig, ...a) { onlineStop(); return orig(...a); });
 { const tb = $('#topbar'), mb = $('#bParty') || $('#bMap'); if (tb && !$('#bWorld')) { const b = document.createElement('button'); b.id = 'bWorld'; b.className = mb ? mb.className : 'tb'; b.textContent = 'Online'; b.title = 'Online players, chat and trading'; b.onclick = e => { e.stopPropagation(); AudioSys.play('click'); worldOpen(); }; if (mb) mb.before(b); else tb.appendChild(b); } }
@@ -228,8 +233,8 @@ try { UI_ICONS['globe'] = UI_ICONS['globe'] || '<path fill="currentColor" d="M25
 try { if (typeof PANEL_L !== 'undefined' && !PANEL_L.includes('trade')) PANEL_L.push('trade'); } catch (e) { }
 UI.panelEl = wrap(UI.panelEl, function (orig, k) { if (k === 'trade') return tradeEl(); return orig.call(this, k); });
 UI.render = wrap(UI.render, function (orig, k) { if (k === 'trade') return tradeRender(); return orig.call(this, k); });
-try { for (const [a, b] of [['Online', 'Online'], ['Players online', 'Jucători online'], ['Connecting…', 'Mă conectez…'], ['You are offline.', 'Ești offline.'], ['No one else is online right now.', 'Nu mai e nimeni online acum.'], ['Say something…', 'Scrie ceva…'], ['Send', 'Trimite'], ['Go offline', 'Ieși offline'], ['Go online', 'Intră online'],
-  ['Everyone plays their own game and keeps their own save. In towns you see the other players. Trades save both games right away.', 'Fiecare își joacă propriul joc și își păstrează salvarea. În orașe îi vezi pe ceilalți jucători. După un trade, ambele jocuri se salvează imediat.'],
+try { for (const [a, b] of [['Online', 'Online'], ['Here with you', 'Aici cu tine'], ['Online, everyone on the same map already plays together.', 'Online, toți cei de pe aceeași hartă joacă deja împreună.'], ['Players online', 'Jucători online'], ['Connecting…', 'Mă conectez…'], ['You are offline.', 'Ești offline.'], ['No one else is online right now.', 'Nu mai e nimeni online acum.'], ['Say something…', 'Scrie ceva…'], ['Send', 'Trimite'], ['Go offline', 'Ieși offline'], ['Go online', 'Intră online'],
+  ['Everyone keeps their own hero and save. Heroes on the same map see each other and fight the same monsters. Trades save both games right away.', 'Fiecare își păstrează eroul și salvarea. Eroii de pe aceeași hartă se văd și luptă cu aceiași monștri. După un trade, ambele jocuri se salvează imediat.'],
   ['Trade', 'Trade'], ['Invite', 'Invită'], ['in a party', 'în echipă'], ['Decline', 'Refuz'], ['Join', 'Intră'], ['Trade with', 'Trade cu'], ['Your offer', 'Oferta ta'], ['Gold', 'Aur'], ['Accepted', 'Acceptat'], ['Not accepted yet', 'Încă neacceptat'], ['Accept', 'Accept'], ['Cancel', 'Anulează'],
   ['Tap items in your bag to offer them. Tap an item here to see it.', 'Atinge itemele din rucsac ca să le oferi. Atinge un item de aici ca să-l vezi.'], ['Trade cancelled.', 'Trade anulat.'], ['Connection lost.', 'Conexiunea s-a pierdut.'], ['Trades happen in town.', 'Trade-urile se fac în oraș.'],
   ['Finish your current trade first.', 'Termină mai întâi trade-ul de acum.'], ['You can offer up to 12 items at once.', 'Poți oferi cel mult 12 iteme odată.'], ['You do not have that much gold.', 'Nu ai atâta aur.'], ['Not enough room in your bag for their items.', 'Nu ai loc în rucsac pentru itemele lui.'], ['Only the party leader can invite.', 'Doar liderul echipei poate invita.'], ['Some items did not fit and lie at your feet.', 'Unele iteme n-au încăput și sunt pe jos lângă tine.']]) LANGX.map.set(a, b);
