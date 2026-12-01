@@ -321,7 +321,7 @@ function netHostAuto(code) {
 }
 function netJoinAuto(code) {
   if (NET.on() || !G.player) return; NET.auto = true; NET.role = 'guest'; NET.code = code; NET.status = 'Joining…'; NET.MAXP = 8;
-  NET.tx = netTransport(false, code, { ready: id => { NET.myId = id; }, open: () => NET.tx.send('host', { t: 'hello', ...netMe() }), msg: (id, d) => netGuestMsg(d),
+  NET.tx = netTransport(false, code, { ready: id => { NET.myId = id; }, open: () => { if (NET.tx) NET.tx.send('host', { t: 'hello', ...netMe() }); }, msg: (id, d) => netGuestMsg(d),
     leave: () => netPromote(), error: e => { console.warn('map join', e && e.type); netQuit(); } });
 }
 // leave the shared map quietly (no travel, no messages to the player)
