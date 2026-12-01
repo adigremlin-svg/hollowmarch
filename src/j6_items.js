@@ -123,6 +123,8 @@ function recalc(p) {
   for (const k in setN) for (const n in SETS[k].bonus) if (setN[k] >= +n) addMods(m, SETS[k].bonus[n]); p.setN = setN; extraMods(p, m);
   if (p.buffs.warhymn && p.buffs.warhymn.until > now) { m.lifePct = (m.lifePct || 0) + p.buffs.warhymn.pct; m.manaPct = (m.manaPct || 0) + p.buffs.warhymn.pct; }
   if (p.buffs.skillshrine && p.buffs.skillshrine.until > now) m.allSkills = (m.allSkills || 0) + 2;
+  const sb = k => p.buffs[k] && p.buffs[k].until > now; const ad = (k, v) => { m[k] = (m[k] || 0) + v; };
+  if (sb('frenzyshrine')) { ad('ias', 25); ad('fcr', 25); } if (sb('fortuneshrine')) { ad('mf', 100); ad('gf', 100); } if (sb('protectshrine')) { ad('defPct', 100); ad('resAll', 20); } if (sb('fleetshrine')) ad('frw', 30);
   const S = { allSkills: m.allSkills || 0 }; p.S = S;
   const L = id => skillLvl(p, id);
   S.str = p.attr.str + (m.str || 0); S.dex = p.attr.dex + (m.dex || 0); S.vit = p.attr.vit + (m.vit || 0); S.ene = p.attr.ene + (m.ene || 0);

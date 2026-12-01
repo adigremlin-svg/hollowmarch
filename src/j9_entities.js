@@ -62,7 +62,8 @@ function spawnPack(z, P) {
 }
 // ---- npcs & objects ----
 function makeNPC(z, s) { const rig = buildModel(s.k); const n = { type: 'npc', ...s, rig, mesh: rig.root, anim: newAnim(), rad: 0.5, baseRot: s.rot || 0 }; rig.root.position.set(s.x, 0, s.z); rig.root.rotation.y = s.rot || 0; z.group.add(rig.root); z.npcs.push(n); return n; }
-const SHRINE = { exp: { name: 'Shrine of Hunger', col: '#e0b040', msg: 'Experience gain increased' }, refill: { name: 'Shrine of Mercy', col: '#e03030', msg: 'Life and mana restored' }, skill: { name: 'Shrine of Echoes', col: '#7a6aff', msg: '+2 to all skills' } };
+const SHRINE_POOL = ['exp', 'refill', 'skill', 'frenzy', 'fortune', 'protect', 'fleet'];
+const SHRINE = { frenzy: { name: 'Shrine of Fury', col: '#ff6a20', msg: 'Attack and cast speed +25% for 2 minutes' }, fortune: { name: 'Shrine of Fortune', col: '#40e070', msg: '+100% gold and magic find for 2 minutes' }, protect: { name: 'Shrine of Warding', col: '#5ab0ff', msg: 'Defense doubled and +20 to all resistances for 2 minutes' }, fleet: { name: 'Shrine of Swiftness', col: '#e8f0ff', msg: '+30% movement speed for 2 minutes' }, exp: { name: 'Shrine of Hunger', col: '#e0b040', msg: 'Experience +50% for 2 minutes' }, refill: { name: 'Shrine of Mercy', col: '#e03030', msg: 'Life and mana restored' }, skill: { name: 'Shrine of Echoes', col: '#7a6aff', msg: '+2 to all skills for 90 seconds' } };
 function makeObject(z, s) {
   const o = { type: 'obj', ...s, rad: 0.7, used: false };
   let mesh;
