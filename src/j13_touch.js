@@ -37,6 +37,13 @@ const TOUCH = {
     pad.addEventListener('touchstart', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.preventDefault(); AudioSys.init(); const id = b.dataset.s; for (const t of e.changedTouches) this.held[t.identifier] = { id, t: 0 }; b.classList.add('dn'); this.fire(id); }, { passive: false });
     const pEnd = e => { for (const t of e.changedTouches) delete this.held[t.identifier]; pad.querySelectorAll('.dn').forEach(x => x.classList.remove('dn')); };
     pad.addEventListener('touchend', pEnd); pad.addEventListener('touchcancel', pEnd);
+    // a finger lifted anywhere ends its hold, even when the button under it was rebuilt meanwhile (that used to leave a skill firing forever)
+    this.live = new Set();
+    document.addEventListener('touchstart', e => { for (const t of e.changedTouches) this.live.add(t.identifier); }, { capture: true, passive: true });
+    const dEnd = e => { for (const t of e.changedTouches) { this.live.delete(t.identifier); delete this.held[t.identifier]; } if (!e.touches.length) { this.live.clear(); for (const k in this.held) delete this.held[k]; mouseL = false; this.canvasId = null; } pad.querySelectorAll('.dn').forEach(x => x.classList.remove('dn')); };
+    document.addEventListener('touchend', dEnd, { capture: true, passive: true }); document.addEventListener('touchcancel', dEnd, { capture: true, passive: true });
+    addEventListener('blur', () => { for (const k in this.held) delete this.held[k]; this.live.clear(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { for (const k in this.held) delete this.held[k]; this.live.clear(); } });
     pad.addEventListener('mousedown', e => { const b = e.target.closest('[data-s]'); if (!b || this.isTouchEv()) return; this.fire(b.dataset.s); });
     // canvas: tap / hold to act, pinch to zoom
     const cv = renderer.domElement; cv.style.touchAction = 'none';
@@ -62,7 +69,7 @@ const TOUCH = {
     if (!this.on || !G.player || inTitle) return; const p = G.player;
     if (this.joy && !p.dead) { const J = this.joy, mag = Math.hypot(J.dx, J.dy);
       if (mag > 0.18) { const [wx, wz] = this.screenToWorld(J.dx / mag, J.dy / mag); const x = p.x + wx * 1.4, z = p.z + wz * 1.4; G.run = mag > 0.75 || G.runPref; p.cmd = { type: 'move', x, z, path: [[x, z]], joy: true }; mouseL = false; } }
-    for (const k in this.held) { const h = this.held[k]; h.t += dt; if (h.t > 0.28) { h.t = 0.1; this.fire(h.id, true); } }
+    for (const k in this.held) { if (this.live && !this.live.has(+k)) { delete this.held[k]; continue; } const h = this.held[k]; h.t += dt; if (h.t > 0.28) { h.t = 0.1; this.fire(h.id, true); } }
     this.padT = (this.padT || 0) - dt; if (this.padT <= 0) { this.padT = 0.25; this.renderPad(); }
   },
   padList() {
@@ -75,6 +82,8 @@ const TOUCH = {
     const p = G.player, pad = $('#tpad'); const list = this.padList(); const atk = p.binds.L || 'attack';
     const key = atk + '|' + list.join(',') + '|' + list.map(id => canUseSkill(p, id, true) ? 1 : 0).join('');
     if (key === this.padKey) return; this.padKey = key;
+    // same buttons, only their usable state changed: update in place so a finger on a button keeps its button
+    const skey = atk + '|' + list.join(','); if (skey === this.padSKey && pad.children.length === list.length + 2) { list.forEach((id, i) => { const el = pad.children[i + 1]; if (el) el.classList.toggle('off', !canUseSkill(p, id, true)); }); return; } this.padSKey = skey;
     pad.innerHTML = `<div class="tbtn big" data-s="${atk}" style="background-image:url('${skillIconURL(atk)}')"></div>` + list.map((id, i) => `<div class="tbtn s${i} ${canUseSkill(p, id, true) ? '' : 'off'}" data-s="${id}" style="background-image:url('${skillIconURL(id)}')"></div>`).join('') +
       `<div class="tbtn pot" data-s="#pot" title="Drink a healing draught"></div>`;
   },
@@ -136,3 +145,4 @@ const TOUCH = {
     r.setProperty('--joys', js + 'px'); r.setProperty('--joyl', (fits ? 6 : 8) + 'px'); r.setProperty('--joyb', (fits ? 34 : hh + 12) + 'px');
   }
 };
+window.__TOUCH = TOUCH;

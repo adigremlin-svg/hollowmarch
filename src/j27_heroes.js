@@ -2,7 +2,7 @@
 // Every class gets its own rigged model with 25+ shared animations; weapons come from the same packs when one fits,
 // otherwise the procedural weapon is mounted in the model's hand. Falls back to the procedural figures if loading fails.
 const KK = {
-  HEAD: 0.8, tpl: {}, clips: {}, lib: {}, ready: false, SU: null, byPreset: null, axis: new THREE.Vector3(0, 1, 0),
+  HEAD: 0.8, slimClips: {}, tpl: {}, clips: {}, lib: {}, ready: false, SU: null, byPreset: null, axis: new THREE.Vector3(0, 1, 0),
   MAP: {
     warden: { src: 'Knight', h: 1.9, keep: ['Knight_Helmet', 'Knight_Cape'], hero: true },
     emberwitch: { src: 'Mage', h: 1.8, keep: ['Mage_Hat', 'Mage_Cape'], tint: '#ffd6c8', glow: 0xff6a20, hero: true },
@@ -11,6 +11,7 @@ const KK = {
     gravebound: { src: 'Skeleton_Warrior', h: 1.85, keep: ['Skeleton_Warrior_Helmet'], eyes: 0xff5a30, skel: true },
     saltwight: { src: 'Skeleton_Rogue', h: 1.85, keep: ['Skeleton_Rogue_Hood', 'Skeleton_Rogue_Cape'], tint: '#e6f4ff', eyes: 0x9ad8ff, skel: true },
     thrall: { src: 'Skeleton_Minion', h: 1.7, keep: [], tint: '#d2ecd8', eyes: 0x66ff99, skel: true },
+    golem: { src: 'Skeleton_Golem', h: 2.75, keep: ['Skeleton_Golem_Head'], tint: '#e4eadf', eyes: 0x66ff99, skel: true, headS: 1, slim: true },
     chanter: { src: 'Skeleton_Mage', h: 1.75, keep: ['Skeleton_Mage_Hat'], tint: '#d2ecd8', eyes: 0x66ff99, skel: true, weapon: 'staff' },
   },
   // game weapon look -> model from the packs (anything missing uses the procedural weapon)
@@ -31,7 +32,7 @@ const KK = {
             if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; const m = o.material; if (m && m.isMeshStandardMaterial) { m.roughness = Math.max(m.roughness, 0.7); m.metalness = Math.min(m.metalness, 0.15); }
             if (!o.isSkinnedMesh && o.parent && /^handslot/.test(o.parent.name) && !this.lib[o.name]) this.lib[o.name] = o;
           });
-          const mx = new THREE.AnimationMixer(sc); mx.clipAction(this.clips.Idle).play(); mx.update(0.3); sc.updateMatrixWorld(true);
+          const mx = new THREE.AnimationMixer(sc), have = new Set(); sc.traverse(o => have.add(o.name)); const idle = this.clips.Idle; mx.clipAction(new THREE.AnimationClip('Idle', idle.duration, idle.tracks.filter(t => have.has(t.name.split('.')[0])))).play(); mx.update(0.3); sc.updateMatrixWorld(true);
           const box = new THREE.Box3(); sc.traverse(o => { if (o.isSkinnedMesh) { o.computeBoundingBox(); box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
           mx.stopAllAction(); mx.uncacheRoot(sc);
           this.tpl[k] = { scene: sc, minY: box.min.y, h: box.max.y - box.min.y };
@@ -80,7 +81,9 @@ const KK = {
     rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   },
   go(rig, name, fade = 0.18) {
-    if (rig.cur === name) return; const clip = this.clips[name]; if (!clip) return;
+    if (rig.cur === name) return; let clip = this.clips[name]; if (!clip) return;
+    // models with fewer bones (the golem) get copies of the clips without the tracks they cannot use
+    if (rig.C && rig.C.slim) { const src = rig.C.src, cc = (this.slimClips[src] = this.slimClips[src] || {}); if (!cc[name]) { const have = new Set(); rig.inner.traverse(o => have.add(o.name)); cc[name] = new THREE.AnimationClip(clip.name, clip.duration, clip.tracks.filter(t => have.has(t.name.split('.')[0]))); } clip = cc[name]; }
     let a = rig.act[name]; if (!a) { a = rig.act[name] = rig.mixer.clipAction(clip); if (/^(Death|Spawn|Hit)/.test(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
     const prev = rig.cur && rig.act[rig.cur]; a.reset(); a.setEffectiveWeight(1); a.timeScale = 1; a.play(); if (prev) a.crossFadeFrom(prev, fade, false); rig.cur = name;
   },

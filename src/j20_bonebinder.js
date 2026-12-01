@@ -66,7 +66,7 @@ const GOLEM_KINDS = { bone: { name: 'Bone', col: '#e8dcc0' }, blood: { name: 'Bl
 spawnGolem = wrap(spawnGolem, function (orig, x, z, L) {
   const a = orig(x, z, L), p = G.player, F = skillLvl(p, 'golemforge'); if (!F || !a) return a; const k = p.golemKind || 'bone'; a.forge = k; a.forgeL = F; a.name = GOLEM_KINDS[k].name + ' Golem';
   if (k === 'bone') a.dmg = a.dmg.map(v => Math.round(v * 1.25)); if (k === 'iron') { a.def *= 2; a.life = a.maxLife = Math.round(a.maxLife * 1.3); }
-  const tint = new THREE.Color(GOLEM_KINDS[k].col); a.rig.root.traverse(o => { if (o.isMesh && o.material && o.material.color && !o.material.transparent) { o.material = o.material.clone(); o.material.color.lerp(tint, 0.55); } }); return a;
+  const tint = new THREE.Color(GOLEM_KINDS[k].col); a.rig.root.traverse(o => { if (o.isMesh && o.material && o.material.color && !o.material.transparent) { o.material = o.material.clone(); o.material.color.lerp(tint, 0.72); } }); return a;
 });
 let splashing = false;
 damageMonster = wrap(damageMonster, function (orig, m, pkt, src) {
