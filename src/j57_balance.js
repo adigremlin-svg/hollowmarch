@@ -5,8 +5,9 @@ const EARLY = { life: 0.3, dmg: 0.2, until: 16, from: 6 };
 function earlyBoost(lvl) { if (lvl >= EARLY.until) return 0; return lvl <= EARLY.from ? 1 : (EARLY.until - lvl) / (EARLY.until - EARLY.from); }
 monsterStats = wrap(monsterStats, function (orig, kind, lvl) {
   const s = orig(kind, lvl); const p = G.player; if (!p || (p.difficulty || 0) !== 0 || G.rift) return s;
-  const b = earlyBoost(lvl) * (MONSTERS[kind] && MONSTERS[kind].boss ? 0.5 : 1); if (!b) return s;
-  s.life = Math.round(s.life * (1 + EARLY.life * b)); s.dmg = s.dmg.map(v => Math.max(1, Math.round(v * (1 + EARLY.dmg * b)))); s.ar = Math.round(s.ar * (1 + 0.15 * b)); s.xp = Math.round(s.xp * (1 + 0.15 * b));
+  const e = earlyBoost(lvl), k = MONSTERS[kind] && MONSTERS[kind].boss ? 0.5 : 1, b = e * k;
+  const lm = (EARLY.life * e + (EARLY.floorLife || 0) * (1 - e)) * k, dm = (EARLY.dmg * e + (EARLY.floorDmg || 0) * (1 - e)) * k; if (!lm && !dm) return s;
+  s.life = Math.round(s.life * (1 + lm)); s.dmg = s.dmg.map(v => Math.max(1, Math.round(v * (1 + dm)))); s.ar = Math.round(s.ar * (1 + 0.15 * b)); s.xp = Math.round(s.xp * (1 + 0.15 * b));
   return s;
 });
 window.__R = () => renderer; window.__EARLY = EARLY;

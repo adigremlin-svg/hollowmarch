@@ -155,8 +155,8 @@ function gambleStock(g) { for (let i = 0; i < 24; i++) g.autoAdd(gambleBase()); 
 function gamblePrice(it) { const lv = G.player.level; return Math.round((150 + lv * lv * 10 + lv * 60) * (BASES[it.base].twoH ? 1.2 : 1)); }
 function gambleRoll(it) {
   const p = G.player, ilvl = it.ilvl || p.level + 2, x = Math.random(); let out = null;
-  if (x < 0.03) { const us = UNIQUES.filter(u => u.base === it.base && u.lvl <= ilvl + 2 && !u.noDrop); if (us.length) { out = newItem(it.base, { ilvl }); makeUnique(out, pick(us)); } }
-  else if (x < 0.06) { const opts = []; for (const k in SETS) SETS[k].pieces.forEach((P, i) => { if (P.base === it.base && P.lvl <= ilvl + 3) opts.push([k, i]); }); if (opts.length) { const [k, i] = pick(opts); out = makeSetItem(k, i, ilvl); } }
+  if (x < 0.03) { const us = UNIQUES.filter(u => u.base === it.base && u.lvl <= ilvl + 2 && !u.noDrop); if (us.length) { out = newItem(it.base, { ilvl }); makeUnique(out, pickUnique(us)); } }
+  else if (x < 0.06) { const opts = []; for (const k in SETS) SETS[k].pieces.forEach((P, i) => { if (P.base === it.base && P.lvl <= ilvl + 3) opts.push([k, i]); }); if (opts.length) { const [k, i] = pickSetPiece(opts); out = makeSetItem(k, i, ilvl); } }
   if (!out) { out = newItem(it.base, { ilvl }); if (x < 0.25) makeRare(out); else makeMagic(out); }
   const col = itemColor(out); toast(`You won: ${itemName(out)}`, col); if (out.rarity === 'unique' || out.rarity === 'set') { AudioSys.play('quest'); p.gambleWin = 1; }
   return out;

@@ -27,7 +27,7 @@ function makeRare(it) {
   const B = BASES[it.base]; it.rarity = 'rare'; it.name = pick(RARE_A) + ' ' + pick(RARE_B[B.slot] || RARE_B.weapon); it.reqLvl = Math.max(maxl, Math.floor(it.ilvl * 0.6)); it.sockets = 0;
 }
 function makeSetItem(sid, i, ilvl) { const S = SETS[sid], P = S.pieces[i]; const it = newItem(P.base, { ilvl }); it.rarity = 'set'; it.set = sid; it.piece = i; it.name = P.name; it.mods = { ...P.mods }; it.reqLvl = P.lvl; it.sockets = 0; return it; }
-function randomSetItem(ilvl) { const all = []; for (const k in SETS) SETS[k].pieces.forEach((P, i) => { if (P.lvl <= ilvl + 3) all.push([k, i]); }); if (!all.length) return null; const [k, i] = pick(all); return makeSetItem(k, i, ilvl); }
+function randomSetItem(ilvl) { const all = []; for (const k in SETS) SETS[k].pieces.forEach((P, i) => { if (P.lvl <= ilvl + 3) all.push([k, i]); }); if (!all.length) return null; const [k, i] = pickSetPiece(all); return makeSetItem(k, i, ilvl); }
 function makeUnique(it, u) { it.rarity = 'unique'; it.uniq = u.id; it.mods = { ...u.mods }; it.reqLvl = u.lvl; it.sockets = 0; it.name = u.name; }
 function makeRune(key) { const it = newItem('rune'); it.rune = key; it.ilvl = RUNES[key].lvl; return it; }
 function makeShard(key, grade = 1) { const it = newItem('shard'); it.shard = key; it.grade = grade; return it; }
@@ -60,7 +60,7 @@ function genGear(ilvl, mf = 0, force) {
   if (!r) { const x = Math.random(); if (x < 0.012 * m) r = 'unique'; else if (x < 0.07 * m) r = 'rare'; else if (x < 0.34 * m || B.jewel) r = 'magic'; else r = 'normal'; }
   if (B.jewel && r === 'normal') r = 'magic';
   if (r === 'set' || (r === 'unique' && !force && chance(0.4))) { const si = randomSetItem(ilvl); if (si) return si; r = 'unique'; }
-  if (r === 'unique') { const us = UNIQUES.filter(u => u.lvl <= ilvl + 2 && !u.noDrop); if (us.length) { const u = pick(us); const ui = newItem(u.base, { ilvl }); makeUnique(ui, u); return ui; } r = 'rare'; }
+  if (r === 'unique') { const us = UNIQUES.filter(u => u.lvl <= ilvl + 2 && !u.noDrop); if (us.length) { const u = pickUnique(us); const ui = newItem(u.base, { ilvl }); makeUnique(ui, u); return ui; } r = 'rare'; }
   if (r === 'rare') makeRare(it); else if (r === 'magic') makeMagic(it);
   else if (B.sock && chance(0.35)) it.sockets = irnd(1, Math.min(B.sock, ilvl < 4 ? 2 : B.sock));
   return it;
