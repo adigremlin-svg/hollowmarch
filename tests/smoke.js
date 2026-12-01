@@ -8,9 +8,9 @@ const fails = []; const check = (name, ok, info) => { console.log((ok ? 'ok   ' 
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await ctx.route('**/*', async r => { const u = r.request().url();
     if (u.includes('cdn.jsdelivr.net/npm/three@0.160.0/')) return r.fulfill({ path: path.join(THREE, u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });
-    if (u.startsWith('http://game.test/')) { const f = path.join(ROOT, u.slice('http://game.test/'.length).split('?')[0] || 'index.html'); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: '' }); }
+    if (u.startsWith('http://game.test/')) { const f = path.join(ROOT, u.slice('http://game.test/'.length).split('?')[0] || 'game.html'); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: '' }); }
     if (/gstatic|googleapis|firebase/.test(u)) return r.fulfill({ status: 404, body: '' }); return r.continue(); });
-  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 120000 });
+  await pg.goto('http://game.test/game.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 120000 });
   const createBtn = await pg.$('#bNewHero, .lnew, [data-act="new"]'); if (createBtn) await createBtn.click().catch(() => { });
   await pg.click('.card[data-c="warden"]'); await pg.click('#bBegin'); await pg.waitForTimeout(800);
   const R = await pg.evaluate(() => { const G = __G, H = __H, p = G.player, out = {}; p.tut = -1; G.paused = true;

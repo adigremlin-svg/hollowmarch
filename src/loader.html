@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Hollowmarch</title>__HEAD__
+<style>
+html,body{margin:0;height:100%;background:#050405;color:#c8b088;font-family:Georgia,'Times New Roman',serif;overflow:hidden}
+#ld{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:16px;box-sizing:border-box}
+#ld h1{margin:0;font-size:clamp(24px,6vw,40px);color:#d8b46a;letter-spacing:.06em;font-weight:normal;text-shadow:0 0 24px #a0401088}
+#ld .sub{font-style:italic;color:#8a7a62;font-size:14px;margin-top:-8px}
+#ld .lb{width:min(380px,80vw);height:10px;border:1px solid #5a4630;border-radius:2px;background:#0d0a08;overflow:hidden}
+#ld .lb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7a1010,#d8b46a);transition:width .15s}
+#ld .t{font-size:14px;color:#a8946e;min-height:1.3em}
+#ld .ember{position:absolute;bottom:-10px;width:3px;height:3px;border-radius:50%;background:#ff8a30;box-shadow:0 0 6px #ff6a10;animation:rise linear infinite;opacity:0}
+@keyframes rise{0%{transform:translateY(0);opacity:0}10%{opacity:.9}100%{transform:translateY(-105vh);opacity:0}}
+</style></head><body>
+<div id="ld"><h1>Hollowmarch</h1><div class="sub">Ashes of the Sunken Crown</div><div class="lb"><i id="bar"></i></div><div class="t" id="txt">Kindling the forge…</div></div>
+<script>
+(function () {
+  var V = '__V__', SZ = __SZ__, KEY = 'game.html?v=' + V, CN = 'hollowmarch-game';
+  var ro = /^ro\b/i.test(navigator.language || '') || (function () { try { return localStorage.getItem('hollowmarch_lang') === 'ro'; } catch (e) { return false; } })();
+  try { var lg = localStorage.getItem('hollowmarch_lang'); if (lg) ro = lg === 'ro'; } catch (e) { }
+  var bar = document.getElementById('bar'), txt = document.getElementById('txt');
+  for (var i = 0; i < 18; i++) { var e = document.createElement('div'); e.className = 'ember'; e.style.left = (Math.random() * 100) + '%'; e.style.animationDuration = (5 + Math.random() * 6) + 's'; e.style.animationDelay = (Math.random() * 6) + 's'; document.getElementById('ld').appendChild(e); }
+  function set(k, t) { bar.style.width = Math.round(Math.min(1, k) * 100) + '%'; if (t) txt.textContent = t; }
+  var mb = function (n) { return (n / 1048576).toFixed(1); };
+  var swReady = ('serviceWorker' in navigator) ? navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).catch(function () { return null; }) : Promise.resolve(null);
+  function waitControl() { // the cached copy is served by the service worker, so let it take over first (at most 2.5 s)
+    if (!('serviceWorker' in navigator)) return Promise.resolve();
+    return Promise.race([swReady.then(function () { if (navigator.serviceWorker.controller) return; return new Promise(function (r) { navigator.serviceWorker.addEventListener('controllerchange', r); }); }), new Promise(function (r) { setTimeout(r, 2500); })]);
+  }
+  function go(key) { set(1, ro ? 'Pornește…' : 'Starting…'); waitControl().then(function () { location.replace(key + location.hash); }); }
+  function prune(c) { return c.keys().then(function (ks) { return Promise.all(ks.filter(function (q) { return q.url.indexOf('v=' + V) < 0; }).map(function (q) { return c.delete(q); })); }); }
+  if (!('caches' in window) || !window.ReadableStream) { go(KEY); return; }
+  caches.open(CN).then(function (c) {
+    return c.match(KEY).then(function (hit) {
+      if (hit) { go(KEY); return; }
+      set(0.02, ro ? 'Se descarcă jocul…' : 'Downloading the game…');
+      return fetch(KEY, { cache: 'no-cache' }).then(function (res) {
+        if (!res.ok || !res.body) throw new Error('http ' + res.status);
+        var rd = res.body.getReader(), parts = [], got = 0;
+        function pump() { return rd.read().then(function (r) { if (r.done) return; parts.push(r.value); got += r.value.length; set(0.02 + 0.96 * got / SZ, (ro ? 'Se descarcă jocul… ' : 'Downloading the game… ') + mb(got) + ' / ' + mb(SZ) + ' MB'); return pump(); }); }
+        return pump().then(function () {
+          var blob = new Blob(parts, { type: 'text/html' });
+          return c.put(KEY, new Response(blob, { headers: { 'content-type': 'text/html; charset=utf-8' } })).then(function () { return prune(c); }).then(function () { go(KEY); });
+        });
+      }).catch(function () { // offline or failed: any copy we already have, else the network
+        return c.keys().then(function (ks) { var old = ks.filter(function (q) { return /game\.html\?v=/.test(q.url); })[0]; if (old) { txt.textContent = ro ? 'Fără internet: pornesc ultima versiune salvată.' : 'Offline: starting the last saved version.'; go(old.url); } else go(KEY); });
+      });
+    });
+  }).catch(function () { go(KEY); });
+})();
+</script></body></html>
