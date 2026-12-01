@@ -83,7 +83,7 @@ const DPROPS = {
     const by = {}; for (const d of z._dp) (by[d.k] || (by[d.k] = [])).push(d); const o3 = new THREE.Object3D(), grp = new THREE.Group(); grp.name = 'dprops';
     for (const [k, L] of Object.entries(by)) { const g = this.geos[k]; if (!g) continue; const im = new THREE.InstancedMesh(g, this.mat, L.length);
       L.forEach((d, i) => { o3.position.set(d.x, d.y, d.z); o3.rotation.set(0, d.rot, 0); o3.scale.setScalar(d.s); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix); });
-      im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = ['crates_stacked', 'bookcase_single_decoratedA', 'barrel_small_stack'].includes(k); grp.add(im); }
+      im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = ['crates_stacked', 'bookcase_single_decoratedA', 'barrel_small_stack'].includes(k); im.matrixAutoUpdate = false; grp.add(im); }
     // little flames on the candles (sprites only, no lights)
     for (const d of z._dp) if (d.flame) { const c = Math.cos(d.rot), s = Math.sin(d.rot);
       if (d.flame === 1) flameSprite(grp, d.x, 0.92 * d.s, d.z, 0.28); else for (const ox of [-0.28, 0.28]) flameSprite(grp, d.x + c * ox * d.s + s * 0.25, d.y + 0.72 * d.s, d.z - s * ox * d.s + c * 0.25, 0.22); }
