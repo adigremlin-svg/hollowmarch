@@ -42,7 +42,7 @@ const NATURE = {
   plan(z) {
     const C = this.ZONES[z.id]; if (!C || z._nat) return; const W = z.W, r = RNG((G.seed || 1) * 71 + z.id.length * 977 + z.id.charCodeAt(0)), list = [];
     const walk = (x, y) => isWalk(z, x, y), floor = [], edge = [];
-    for (let y = 1; y < z.H - 1; y++) for (let x = 1; x < W - 1; x++) { if (walk(x, y)) floor.push([x, y]); else { let n = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (walk(x + dx, y + dy)) n++; if (n) edge.push([x, y, n]); } }
+    for (let y = 1; y < z.H - 1; y++) for (let x = 1; x < W - 1; x++) { if (walk(x, y)) floor.push([x, y]); else if (z.grid[y * W + x] === 0) { let n = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (walk(x + dx, y + dy)) n++; if (n) edge.push([x, y, n]); } }
     const nC = Math.min(300, Math.round(floor.length * 0.05)), nE = Math.min(110, Math.round(edge.length * 0.1));
     for (let i = 0; i < nC; i++) { const [x, y] = floor[Math.floor(r() * floor.length)], k = this.pickW(r, C.clutter); list.push({ k, x: tw(x) + (r() - 0.5) * 1.6, z: tw(y) + (r() - 0.5) * 1.6, rot: r() * TAU, s: this.SCALE[k] * (0.8 + r() * 0.4) }); }
     for (let i = 0; i < nE; i++) { const [x, y] = edge[Math.floor(r() * edge.length)], k = this.pickW(r, C.edge); list.push({ k, x: tw(x) + (r() - 0.5) * 0.8, z: tw(y) + (r() - 0.5) * 0.8, rot: r() * TAU, s: this.SCALE[k] * (0.8 + r() * 0.35), tilt: k.startsWith('statue') ? (r() - 0.5) * 0.35 : 0 }); }

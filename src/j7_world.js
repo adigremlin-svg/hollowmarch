@@ -9,6 +9,7 @@ const tw = t => (t + 0.5) * T; // tile -> world centre
 const wt = x => Math.floor(x / T);
 function isWalk(z, tx, ty) { return tx >= 0 && ty >= 0 && tx < z.W && ty < z.H && z.grid[ty * z.W + tx] === 1; }
 function walkW(x, y) { const z = G.zone; return isWalk(z, wt(x), wt(y)); }
+function flyW(x, y) { const z = G.zone, tx = wt(x), ty = wt(y); return tx >= 0 && ty >= 0 && tx < z.W && ty < z.H && z.grid[ty * z.W + tx] >= 1; } // projectiles fly over lava
 function circleFree(x, y, r) {
   const z = G.zone; const x0 = wt(x - r), x1 = wt(x + r), y0 = wt(y - r), y1 = wt(y + r);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {

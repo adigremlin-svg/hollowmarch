@@ -44,7 +44,7 @@ function fxReplay(list) {
 function visProjTick(dt) {
   for (let i = VISP.length - 1; i >= 0; i--) { const P = VISP[i]; P.t += dt; const s = P.speed * dt; P.x += P.dx * s; P.z += P.dz * s; if (P.mesh) P.mesh.position.set(P.x, P.y, P.z);
     if (P.trail && Math.random() < 0.8) FX.add.emit(P.x + rnd(-.1, .1), P.y + rnd(-.1, .1), P.z + rnd(-.1, .1), rnd(-.3, .3), rnd(0, .6), rnd(-.3, .3), P.trail, P.kind === 'fireball' ? 0.55 : 0.3, 0.35);
-    if (P.t > P.life || !walkW(P.x, P.z)) { if (P.explode) { FX.burst(P.x, 1, P.z, 0xff7a20, 60, 7, { size: 0.5, life: 0.7 }); FX.ring(P.x, P.z, 0xff6a20, P.explode, 0.35); AudioSys.play('boom', 0.6, P.x, P.z); } if (P.mesh) scene.remove(P.mesh); VISP.splice(i, 1); } }
+    if (P.t > P.life || !flyW(P.x, P.z)) { if (P.explode) { FX.burst(P.x, 1, P.z, 0xff7a20, 60, 7, { size: 0.5, life: 0.7 }); FX.ring(P.x, P.z, 0xff6a20, P.explode, 0.35); AudioSys.play('boom', 0.6, P.x, P.z); } if (P.mesh) scene.remove(P.mesh); VISP.splice(i, 1); } }
 }
 simStep = wrap(simStep, function (orig, dt) { orig(dt); if (VISP.length) visProjTick(dt); });
 changeZone = wrap(changeZone, function (orig, ...a) { for (const P of VISP) if (P.mesh) scene.remove(P.mesh); VISP.length = 0; return orig(...a); });

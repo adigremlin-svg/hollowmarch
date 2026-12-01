@@ -286,7 +286,7 @@ const UI = {
     c.strokeStyle = 'rgba(200,180,130,.75)'; c.lineWidth = 2; c.beginPath(); const W = z.W;
     for (let y = 0; y < z.H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!z.explored[i] || z.grid[i] !== 1) continue; const X = x * S, Y = y * S;
       if (!isWalk(z, x, y - 1)) { c.moveTo(X, Y); c.lineTo(X + S, Y); } if (!isWalk(z, x, y + 1)) { c.moveTo(X, Y + S); c.lineTo(X + S, Y + S); } if (!isWalk(z, x - 1, y)) { c.moveTo(X, Y); c.lineTo(X, Y + S); } if (!isWalk(z, x + 1, y)) { c.moveTo(X + S, Y); c.lineTo(X + S, Y + S); } }
-    c.stroke();
+    c.stroke(); if (z._lava) { c.fillStyle = 'rgba(255,90,20,.5)'; for (const i of z._lava) if (z.explored[i]) c.fillRect((i % W) * S, ((i / W) | 0) * S, S, S); }
     const mark = (wx, wz, col, r, sq) => { const tx = wt(wx), tz = wt(wz); if (!z.explored[tz * W + tx]) return; c.fillStyle = col; const X = wx / T * S, Y = wz / T * S; c.beginPath(); if (sq) c.rect(X - r, Y - r, r * 2, r * 2); else c.arc(X, Y, r, 0, TAU); c.fill(); };
     for (const o of z.objects) { const col = { waypoint: '#5a9aff', exit: '#f0d060', chest: '#c9a463', shrine: '#b08aff', portal: '#4aa0ff', stash: '#c9a463' }[o.k]; if (col && !(o.k === 'chest' && o.used)) mark(o.x, o.z, o.k === 'shrine' && o.used ? '#5a5650' : col, o.k === 'chest' ? 3 : 6, o.k !== 'portal'); }
     for (const n of z.npcs) mark(n.x, n.z, '#7ed17e', 4);

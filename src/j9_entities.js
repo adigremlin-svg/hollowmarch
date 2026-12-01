@@ -234,7 +234,7 @@ function updateProjectiles(dt) {
     const P = list[i]; P.t += dt; const step = P.speed * dt; P.x += P.dx * step; P.z += P.dz * step; P.mesh.position.set(P.x, P.y, P.z);
     if (P.trail && Math.random() < 0.9) FX.add.emit(P.x + rnd(-.1, .1), P.y + rnd(-.1, .1), P.z + rnd(-.1, .1), rnd(-.3, .3), rnd(0, .6), rnd(-.3, .3), P.trail, P.kind === 'fireball' ? 0.55 : 0.3, 0.35);
     let dead = P.t > P.life;
-    if (!walkW(P.x, P.z)) { dead = true; if (P.explode) explode(P); }
+    if (!flyW(P.x, P.z)) { dead = true; if (P.explode) explode(P); }
     if (!dead) {
       if (P.team === 'p') { for (const m of G.zone.monsters) { if (m.dead || P.hit.has(m)) continue; if (Math.hypot(m.x - P.x, m.z - P.z) < m.rad + 0.35) { P.hit.add(m); if (P.explode) { explode(P); dead = true; break; } damageMonster(m, P.pkt, P.owner && P.owner.type === 'ally' ? P.owner : G.player); if (!P.pierce) { dead = true; break; } } }
         if (!dead && P.kind === 'arrow') for (const o of G.zone.objects) if (o.breakable && !o.used && Math.hypot(o.x - P.x, o.z - P.z) < 0.6) { breakBarrel(o); dead = true; break; } }
