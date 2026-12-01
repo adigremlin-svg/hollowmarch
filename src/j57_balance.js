@@ -14,3 +14,8 @@ window.__R = () => renderer; window.__EARLY = EARLY;
 // frames closer than 9.5 ms are skipped, so 120 Hz screens run at 60 FPS while 60 and 90 Hz screens are unchanged.
 const FCAP = { last: 0, gap: 9.5 };
 loop = wrap(loop, function (orig, now) { if (!ECO.on && now - FCAP.last < FCAP.gap) { requestAnimationFrame(loop); return; } FCAP.last = now; return orig(now); });
+// v59: sign-in messages in Romanian
+Object.assign(RO_EXACT, {
+  'The browser blocked the Google sign-in window. Allow pop-ups for this site, then press the button again.': 'Browserul a blocat fereastra de logare Google. Permite ferestrele pop-up pentru acest site, apoi apasă din nou butonul.',
+  'This browser blocks the Google sign-in. Turn off strict tracking protection or private mode for this site and try again.': 'Browserul blochează logarea Google. Oprește protecția strictă la urmărire sau modul privat pentru acest site și încearcă din nou.',
+});

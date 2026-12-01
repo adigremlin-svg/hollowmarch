@@ -13,8 +13,12 @@ async function googleInit() {
 }
 async function googleSignIn() {
   if (!GSIGN.auth) return; const { auth } = GSIGN.fb, prov = new auth.GoogleAuthProvider();
-  try { await auth.signInWithPopup(GSIGN.auth, prov); }
-  catch (e) { if (e && /popup-blocked|operation-not-supported/.test(e.code || '')) { try { await auth.signInWithRedirect(GSIGN.auth, prov); } catch (e2) { toast('Google sign-in failed.', '#d2423a'); } } else if (!/popup-closed|cancelled-popup/.test((e && e.code) || '')) toast('Google sign-in failed: ' + ((e && e.code) || 'error'), '#d2423a'); }
+  // v59: the sign-in window must open straight from the tap. Full screen is never requested by this tap (it would use up
+  // the browser's permission for the window), and there is no fallback to a page redirect: on github.io the redirect
+  // comes back signed out in Chrome and Edge because the login page lives on another domain.
+  try { prov.setCustomParameters({ prompt: 'select_account' }); await auth.signInWithPopup(GSIGN.auth, prov); }
+  catch (e) { if (e && /popup-blocked/.test(e.code || '')) toast('The browser blocked the Google sign-in window. Allow pop-ups for this site, then press the button again.', '#d2423a');
+    else if (e && /operation-not-supported|web-storage-unsupported/.test(e.code || '')) toast('This browser blocks the Google sign-in. Turn off strict tracking protection or private mode for this site and try again.', '#d2423a'); else if (!/popup-closed|cancelled-popup/.test((e && e.code) || '')) toast('Google sign-in failed: ' + ((e && e.code) || 'error'), '#d2423a'); }
 }
 async function googleSignOut() { if (!GSIGN.auth) return; if (G.player && !inTitle) { saveGame(); await cloudPush(true); } await GSIGN.fb.auth.signOut(GSIGN.auth); }
 function renderGoogleBar() {

@@ -4565,7 +4565,7 @@ function goFull() {
     if (pr && pr.then) pr.then(lock).catch(() => { }); else lock(); } catch (e) { }
 }
 tryLandscape = function () { goFull(); };
-for (const ev of ['click', 'keydown']) addEventListener(ev, e => { if (!fsAuto || (e.key && e.key === 'Escape')) return; goFull(); }, { capture: true, passive: true });
+for (const ev of ['click', 'keydown']) addEventListener(ev, e => { if (!fsAuto || (e.key && e.key === 'Escape')) return; if (e.target && e.target.closest && e.target.closest('#gbar,[data-nofs]')) return; goFull(); }, { capture: true, passive: true });
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (fsEl()) fsAuto = false; const c = $('#fsChk'); if (c) c.checked = !!fsEl() || FS_PREF; });
 boot = wrap(boot, async function (orig, data) { const r = await orig(data);
   try { const sec = [...document.querySelectorAll('#menu .msec')].find(s => s.querySelector('h3')?.textContent === 'Display');
@@ -4639,8 +4639,12 @@ async function googleInit() {
 }
 async function googleSignIn() {
   if (!GSIGN.auth) return; const { auth } = GSIGN.fb, prov = new auth.GoogleAuthProvider();
-  try { await auth.signInWithPopup(GSIGN.auth, prov); }
-  catch (e) { if (e && /popup-blocked|operation-not-supported/.test(e.code || '')) { try { await auth.signInWithRedirect(GSIGN.auth, prov); } catch (e2) { toast('Google sign-in failed.', '#d2423a'); } } else if (!/popup-closed|cancelled-popup/.test((e && e.code) || '')) toast('Google sign-in failed: ' + ((e && e.code) || 'error'), '#d2423a'); }
+  // v59: the sign-in window must open straight from the tap. Full screen is never requested by this tap (it would use up
+  // the browser's permission for the window), and there is no fallback to a page redirect: on github.io the redirect
+  // comes back signed out in Chrome and Edge because the login page lives on another domain.
+  try { prov.setCustomParameters({ prompt: 'select_account' }); await auth.signInWithPopup(GSIGN.auth, prov); }
+  catch (e) { if (e && /popup-blocked/.test(e.code || '')) toast('The browser blocked the Google sign-in window. Allow pop-ups for this site, then press the button again.', '#d2423a');
+    else if (e && /operation-not-supported|web-storage-unsupported/.test(e.code || '')) toast('This browser blocks the Google sign-in. Turn off strict tracking protection or private mode for this site and try again.', '#d2423a'); else if (!/popup-closed|cancelled-popup/.test((e && e.code) || '')) toast('Google sign-in failed: ' + ((e && e.code) || 'error'), '#d2423a'); }
 }
 async function googleSignOut() { if (!GSIGN.auth) return; if (G.player && !inTitle) { saveGame(); await cloudPush(true); } await GSIGN.fb.auth.signOut(GSIGN.auth); }
 function renderGoogleBar() {
@@ -5837,7 +5841,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v58';
+const HM_VERSION = 'v59';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -7614,6 +7618,11 @@ window.__R = () => renderer; window.__EARLY = EARLY;
 // frames closer than 9.5 ms are skipped, so 120 Hz screens run at 60 FPS while 60 and 90 Hz screens are unchanged.
 const FCAP = { last: 0, gap: 9.5 };
 loop = wrap(loop, function (orig, now) { if (!ECO.on && now - FCAP.last < FCAP.gap) { requestAnimationFrame(loop); return; } FCAP.last = now; return orig(now); });
+// v59: sign-in messages in Romanian
+Object.assign(RO_EXACT, {
+  'The browser blocked the Google sign-in window. Allow pop-ups for this site, then press the button again.': 'Browserul a blocat fereastra de logare Google. Permite ferestrele pop-up pentru acest site, apoi apasă din nou butonul.',
+  'This browser blocks the Google sign-in. Turn off strict tracking protection or private mode for this site and try again.': 'Browserul blochează logarea Google. Oprește protecția strictă la urmărire sau modul privat pentru acest site și încearcă din nou.',
+});
 // ===================== TOUCH CONTROLS (phones and tablets) =====================
 const TOUCH = {
   on: false, lastTouch: -1e9, joy: null, pinch: null, canvasId: null, held: {}, sheetFor: null,
