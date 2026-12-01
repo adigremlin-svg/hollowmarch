@@ -69,7 +69,7 @@ function makeObject(z, s) {
   switch (s.k) {
     case 'stash': mesh = buildProp('stash'); o.label = 'Stash'; o.rad = 0.8; break;
     case 'waypoint': mesh = buildProp('wayshrine'); o.label = 'Wayshrine'; o.rad = 1.5; break;
-    case 'shrine': mesh = buildProp('shrine', { color: SHRINE[s.type].col }); o.label = SHRINE[s.type].name; o.rad = 0.9; break;
+    case 'shrine': mesh = buildProp('shrine', { color: SHRINE[s.type].col }); o.label = SHRINE[s.type].name; o.rad = 0.9; o.stype = s.type; o.type = 'obj'; break;
     case 'chest': mesh = buildProp('chest', { locked: s.locked }); o.label = s.locked ? 'Locked Chest' : 'Chest'; o.rad = 0.6; break;
     case 'barrel': mesh = buildProp('barrel'); o.label = 'Barrel'; o.rad = 0.45; o.breakable = true; break;
     case 'exit': mesh = s.prop ? buildProp(s.prop) : new THREE.Group(); o.label = s.label; o.rad = s.prop ? 1.4 : 1.8; o.edge = !s.prop; break;

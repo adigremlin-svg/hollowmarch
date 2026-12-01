@@ -132,3 +132,4 @@ if (typeof ONL !== 'undefined') {
     RO_PAT.unshift([/^(.+) opened a Tier (\d+) rift\. Join them\?$/, '$1 a deschis un rift de Tier $2. Intri și tu?'], [/^(.+) opened a Tier (\d+) rift\.$/, '$1 a deschis un rift de Tier $2.']); } catch (e) { }
 }
 window.__WME = () => worldMe(); window.__ON2 = { netAllies, netNearHero, netJoinRift, netHostRift };
+window.__dh = (x, y) => { UI.mouse = [x, y]; detectHover(); const h = G.hover; return h ? (h.k || h.type || h.kind) : null; };

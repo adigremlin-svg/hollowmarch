@@ -1992,7 +1992,7 @@ function makeObject(z, s) {
   switch (s.k) {
     case 'stash': mesh = buildProp('stash'); o.label = 'Stash'; o.rad = 0.8; break;
     case 'waypoint': mesh = buildProp('wayshrine'); o.label = 'Wayshrine'; o.rad = 1.5; break;
-    case 'shrine': mesh = buildProp('shrine', { color: SHRINE[s.type].col }); o.label = SHRINE[s.type].name; o.rad = 0.9; break;
+    case 'shrine': mesh = buildProp('shrine', { color: SHRINE[s.type].col }); o.label = SHRINE[s.type].name; o.rad = 0.9; o.stype = s.type; o.type = 'obj'; break;
     case 'chest': mesh = buildProp('chest', { locked: s.locked }); o.label = s.locked ? 'Locked Chest' : 'Chest'; o.rad = 0.6; break;
     case 'barrel': mesh = buildProp('barrel'); o.label = 'Barrel'; o.rad = 0.45; o.breakable = true; break;
     case 'exit': mesh = s.prop ? buildProp(s.prop) : new THREE.Group(); o.label = s.label; o.rad = s.prop ? 1.4 : 1.8; o.edge = !s.prop; break;
@@ -2494,8 +2494,8 @@ function useObject(o) {
     case 'stash': UI.open('stash'); UI.open('inv', true); AudioSys.play('chest', 0.5); break;
     case 'rift': if ((p.quests.matriarch || 0) < 2) { toast('The rift is sealed. It will open once Vharra is slain.', '#9a968e'); AudioSys.play('error'); break; } UI.wayMode = 'rift'; UI.open('way'); AudioSys.play('portal', 0.5); break;
     case 'waypoint': UI.wayMode = 'way'; if (!p.wps.includes(G.zone.id)) { p.wps.push(G.zone.id); toast('Wayshrine attuned.', '#8ab8ff'); AudioSys.play('shrine'); FX.ring(o.x, o.z, 0x5a9aff, 3, 0.8); saveGame(); } UI.open('way'); break;
-    case 'shrine': if (o.used) { toast('The shrine is spent.', '#9a968e'); break; } o.used = true; const S = SHRINE[o.type]; AudioSys.play('shrine'); toast(S.name + ': ' + S.msg + '.', S.col); FX.burst(o.x, 2.2, o.z, parseInt(S.col.slice(1), 16), 60, 4, { size: 0.4 });
-      if (o.type === 'exp') p.buffs.expshrine = { until: G.time + 120 }; if (o.type === 'refill') { p.life = p.S.maxLife; p.mana = p.S.maxMana; } if (o.type === 'skill') p.buffs.skillshrine = { until: G.time + 90 }; recalc(p);
+    case 'shrine': if (o.used) { toast('The shrine is spent.', '#9a968e'); break; } o.used = true; const st = o.stype || o.type, S = SHRINE[st]; AudioSys.play('shrine'); toast(S.name + ': ' + S.msg + '.', S.col); FX.burst(o.x, 2.2, o.z, parseInt(S.col.slice(1), 16), 60, 4, { size: 0.4 });
+      if (st === 'exp') p.buffs.expshrine = { until: G.time + 120 }; if (st === 'refill') { p.life = p.S.maxLife; p.mana = p.S.maxMana; } if (st === 'skill') p.buffs.skillshrine = { until: G.time + 90 }; recalc(p);
       if (o.mesh.userData.crystal) { o.mesh.userData.crystal.material = M('spent', { color: '#333' }); o.mesh.userData.glow.visible = false; } break;
     case 'chest': if (o.used) break; if (o.locked) { const k = p.inv.items.find(e => e.it.base === 'key'); if (!k) { toast('It is locked. You need an Iron Key.', '#9a968e'); AudioSys.play('error'); break; } p.inv.remove(k.it); UI.dirty = true; }
       o.used = true; o.lidOpen = true; AudioSys.play('chest'); const lv = (ZONES[G.zone.id].mlvl || [1])[0] + 1 + (DIFFS[p.difficulty || 0] || DIFFS[0]).lvl; const n = irnd(2, o.locked ? 5 : 3); for (let i = 0; i < n; i++) { const d = chance(0.45) ? { it: genGear(lv, p.S.mf + (o.locked ? 50 : 0)) } : rollDrop(lv, p.S.mf, p.S.gf); if (d) setTimeout(() => spawnLoot(d.it || null, o.x, o.z, d.gold || 0, 0.8), i * 120); } break;
@@ -2817,7 +2817,7 @@ const UI = {
       if (!isWalk(z, x, y - 1)) { c.moveTo(X, Y); c.lineTo(X + S, Y); } if (!isWalk(z, x, y + 1)) { c.moveTo(X, Y + S); c.lineTo(X + S, Y + S); } if (!isWalk(z, x - 1, y)) { c.moveTo(X, Y); c.lineTo(X, Y + S); } if (!isWalk(z, x + 1, y)) { c.moveTo(X + S, Y); c.lineTo(X + S, Y + S); } }
     c.stroke();
     const mark = (wx, wz, col, r, sq) => { const tx = wt(wx), tz = wt(wz); if (!z.explored[tz * W + tx]) return; c.fillStyle = col; const X = wx / T * S, Y = wz / T * S; c.beginPath(); if (sq) c.rect(X - r, Y - r, r * 2, r * 2); else c.arc(X, Y, r, 0, TAU); c.fill(); };
-    for (const o of z.objects) { const col = { waypoint: '#5a9aff', exit: '#f0d060', chest: '#c9a463', shrine: '#b08aff', portal: '#4aa0ff', stash: '#c9a463' }[o.k]; if (col && !(o.k === 'chest' && o.used)) mark(o.x, o.z, col, o.k === 'chest' ? 3 : 6, o.k !== 'portal'); }
+    for (const o of z.objects) { const col = { waypoint: '#5a9aff', exit: '#f0d060', chest: '#c9a463', shrine: '#b08aff', portal: '#4aa0ff', stash: '#c9a463' }[o.k]; if (col && !(o.k === 'chest' && o.used)) mark(o.x, o.z, o.k === 'shrine' && o.used ? '#5a5650' : col, o.k === 'chest' ? 3 : 6, o.k !== 'portal'); }
     for (const n of z.npcs) mark(n.x, n.z, '#7ed17e', 4);
     for (const m of z.monsters) if (m.boss && !m.dead) mark(m.x, m.z, '#ff3030', 8);
     for (const s of G.summons) if (!s.dead) mark(s.x, s.z, '#9be39d', 3);
@@ -5829,7 +5829,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v51';
+const HM_VERSION = 'v52';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -7203,6 +7203,7 @@ if (typeof ONL !== 'undefined') {
     RO_PAT.unshift([/^(.+) opened a Tier (\d+) rift\. Join them\?$/, '$1 a deschis un rift de Tier $2. Intri și tu?'], [/^(.+) opened a Tier (\d+) rift\.$/, '$1 a deschis un rift de Tier $2.']); } catch (e) { }
 }
 window.__WME = () => worldMe(); window.__ON2 = { netAllies, netNearHero, netJoinRift, netHostRift };
+window.__dh = (x, y) => { UI.mouse = [x, y]; detectHover(); const h = G.hover; return h ? (h.k || h.type || h.kind) : null; };
 // ===================== TOUCH CONTROLS (phones and tablets) =====================
 const TOUCH = {
   on: false, lastTouch: -1e9, joy: null, pinch: null, canvasId: null, held: {}, sheetFor: null,
