@@ -1940,7 +1940,7 @@ function createPlayer(cls, name) {
   return p;
 }
 function playerFromSave(d) { const p = createPlayer(d.cls, d.name); const q0 = p.quests; Object.assign(p, d); p.quests = { ...q0, ...(d.quests || {}) }; p.inv = new Grid(INV_W, INV_H); d.inv.forEach(e => p.inv.add(e.it, e.x, e.y)); p.stash = new Grid(STASH_W, STASH_H); (d.stash || []).forEach(e => p.stash.add(e.it, e.x, e.y)); p.stashTabs = d.stashTabs || []; ensureStash(p); p.crucible = new Grid(4, 4); (Array.isArray(d.crucible) ? d.crucible : []).forEach(e => p.crucible.add(e.it, e.x, e.y)); p.riftBest = d.riftBest || {}; p.lore = d.lore || {}; p.petOn = d.petOn !== false; p.buffs = {}; p.hot = []; p.life = undefined; return p; }
-function savePlayer(p) { const keys = ['cls', 'name', 'level', 'xp', 'attr', 'statPts', 'skillPts', 'skills', 'equip', 'swap', 'swapSet', 'belt', 'gold', 'wps', 'quests', 'binds', 'kills', 'zone', 'difficulty', 'maxDiff', 'riftMax', 'merc', 'crucible', 'riftBest', 'lore', 'petOn', 'atlas', 'unwept', 'tut', 'ach', 'hardcore', 'evDone', 'bounty', 'bountiesDone', 'gambleWin', 'aspect', 'pxp', 'paragon', 'ppa', 'powers', 'powerSel', 'mats', 'smithLvl', 'season', 'sj', 'sjDone', 'torment', 'riftKeys', 'gobs', 'petSkin', 'golemKind', 'story']; const o = {}; keys.forEach(k => o[k] = p[k]); o.inv = p.inv.toJSON(); ensureStash(p); o.stash = p.stashTabs[0].toJSON(); o.stashTabs = p.stashTabs.slice(1).map(g => g.toJSON()); return o; }
+function savePlayer(p) { const keys = ['cls', 'name', 'level', 'xp', 'attr', 'statPts', 'skillPts', 'skills', 'equip', 'swap', 'swapSet', 'belt', 'gold', 'wps', 'quests', 'binds', 'kills', 'zone', 'lastPos', 'difficulty', 'maxDiff', 'riftMax', 'merc', 'crucible', 'riftBest', 'lore', 'petOn', 'atlas', 'unwept', 'tut', 'ach', 'hardcore', 'evDone', 'bounty', 'bountiesDone', 'gambleWin', 'aspect', 'pxp', 'paragon', 'ppa', 'powers', 'powerSel', 'mats', 'smithLvl', 'season', 'sj', 'sjDone', 'torment', 'riftKeys', 'gobs', 'petSkin', 'golemKind', 'story']; const o = {}; keys.forEach(k => o[k] = p[k]); o.inv = p.inv.toJSON(); ensureStash(p); o.stash = p.stashTabs[0].toJSON(); o.stashTabs = p.stashTabs.slice(1).map(g => g.toJSON()); return o; }
 function attachPlayerModel(p) {
   const rig = buildHumanoid(MODEL_PRESETS[p.cls]); p.rig = rig; p.mesh = rig.root; p.anim = newAnim(); scene.add(rig.root); refreshPlayerGear(p);
 }
@@ -5842,7 +5842,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v72';
+const HM_VERSION = 'v73';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -8502,6 +8502,30 @@ AudioSys.setMood = wrap(AudioSys.setMood, function (orig, m) { const r = orig.ca
 UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred13) { h.dataset.cred13 = 1; h.insertAdjacentHTML('beforeend', ' Zone music: <b>Flare</b> soundtrack (flarerpg.org, CC-BY-SA 3.0).'); } });
 window.__FM = FMUS;
 try { if (typeof RO_EXACT !== 'undefined') RO_EXACT['Recorded music'] = 'Muzică înregistrată'; } catch (e) { }
+// ===================== v73: continue where you left off =====================
+// Loading a hero no longer always starts at Cinderwatch. Every save keeps the zone and spot (p.lastPos), and the hero
+// comes back there: in a wild zone or a dungeon level at the same spot; in a town at its fire; from a boss lair or a
+// rift (whose fight is gone) at that act's town. Old saves without a spot use the zone's wayshrine or entrance.
+const RESUME = {
+  pend: null,
+  plan(p) {
+    const id = p && p.zone, Z = id && ZONES[id]; if (!Z || id === 'town') return null;
+    if (id === 'rift' || id.startsWith('rift') || Z.mood === 'boss') { const h = homeOf(id); return h === 'town' ? null : { zone: h, entry: 'start' }; }
+    if (Z.safe) return { zone: id, entry: 'start' };
+    const lp = p.lastPos; if (lp && lp.z === id && isFinite(lp.x) && isFinite(lp.y)) return { zone: id, entry: 'xy', opt: { x: lp.x, z: lp.y } };
+    return { zone: id, entry: p.wps && p.wps.includes(id) ? 'waypoint' : 'start' };
+  },
+};
+// remember the spot with every save (every 30 s, on each zone change and when the page is closed)
+saveGame = wrap(saveGame, function (orig) { const p = G.player; try { if (p && G.zone && !inTitle) p.lastPos = { z: G.zone.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.z * 10) / 10 }; } catch (e) { } return orig(); });
+// beginGame always opens the town with entry 'start': send a loaded hero to the planned place instead
+beginGame = wrap(beginGame, function (orig, p) { try { RESUME.pend = p && p.level > 1 || (p && p.zone && p.zone !== 'town') ? RESUME.plan(p) : null; } catch (e) { RESUME.pend = null; } try { return orig(p); } finally { RESUME.pend = null; } });
+changeZone = wrap(changeZone, function (orig, id, entry, opt) {
+  const r = RESUME.pend; if (r && id === 'town' && entry === 'start') { RESUME.pend = null; try { return orig(r.zone, r.entry, r.opt); } catch (e) { console.warn('resume', e); return orig(id, entry, opt); } }
+  return orig(id, entry, opt);
+});
+try { if (typeof RO_EXACT !== 'undefined') Object.assign(RO_EXACT, { 'Welcome back. You are where you left off.': 'Bine ai revenit. Ești unde ai rămas.', 'Welcome back to Saltreach.': 'Bine ai revenit în Saltreach.', 'Welcome back to Stillhold.': 'Bine ai revenit în Stillhold.', 'Welcome back to Emberfall.': 'Bine ai revenit în Emberfall.' }); } catch (e) { }
+window.__RES = RESUME;
 // ===================== TOUCH CONTROLS (phones and tablets) =====================
 const TOUCH = {
   on: false, lastTouch: -1e9, joy: null, pinch: null, canvasId: null, held: {}, sheetFor: null,
@@ -8721,7 +8745,7 @@ function showTitle() {
   if (d) $('#bCont').onclick = () => { AudioSys.init(); loadGame(d); };
 }
 function startNew() { AudioSys.init(); const name = ($('#hname').value || 'Wanderer').trim().slice(0, 16) || 'Wanderer'; G.seed = Math.floor(Math.random() * 1e9); const p = createPlayer(titleSel, name); p.hardcore = !!($('#hcChk') && $('#hcChk').checked); p.season = $('#seasonChk') && $('#seasonChk').checked ? currentSeason().id : null; p.riftKeys = 3; p.tut = 0; ensureStash(p); beginGame(p); setTimeout(() => toast('Speak with Elder Corvin by the fire. Press ? for controls.', '#c9a463'), 2800); }
-function loadGame(d) { G.seed = d.seed || 1; const p = playerFromSave(d.player); beginGame(p); toast('Welcome back to Cinderwatch.', '#c9a463'); }
+function loadGame(d) { G.seed = d.seed || 1; const p = playerFromSave(d.player); beginGame(p); toast(ZONES[G.zone && G.zone.id] && !ZONES[G.zone.id].safe ? 'Welcome back. You are where you left off.' : 'Welcome back to ' + (ZONES[G.zone ? G.zone.id : 'town'] || ZONES.town).name + '.', '#c9a463'); }
 function beginGame(p) {
   inTitle = false; tryLandscape(); scene.add(FX.add.points); restoreDeathScreen(); if (p.tut >= 0) tutStart(p);
   if (G.player && G.player.mesh) scene.remove(G.player.mesh); G.summons.forEach(s => scene.remove(s.mesh)); G.summons = [];
