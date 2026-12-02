@@ -15,15 +15,15 @@ const LOOKS = {
 };
 // the new models: the class's hand glow carries over; everything in the model is kept (hats, helmets, capes)
 Object.assign(KK.MAP, {
-  lk_paladin: { src: 'Paladin_with_Helmet', h: 1.9, keep: '*', hero: true, tint: '#d8d2c8' },
-  lk_blackknight: { src: 'BlackKnight', h: 1.95, keep: '*', hero: true, tint: '#c8c4c4' },
-  lk_barbarian: { src: 'Barbarian', h: 1.9, keep: '*', hero: true, tint: '#d8cec4' },
-  lk_witch: { src: 'Witch', h: 1.8, keep: '*', hero: true, tint: '#d8ccc8', glow: 0xff6a20 },
-  lk_tiefling: { src: 'Tiefling', h: 1.85, keep: '*', hero: true, tint: '#d8c8c0', glow: 0xff6a20 },
-  lk_vampire: { src: 'Vampire', h: 1.85, keep: '*', hero: true, tint: '#c8c8cc', glow: 0x9dffb0 },
-  lk_druid: { src: 'Druid', h: 1.8, keep: '*', hero: true, tint: '#c8d0c4', glow: 0x9dffb0 },
-  lk_ranger: { src: 'Ranger', h: 1.8, keep: '*', hero: true, tint: '#c8d0d8', glow: 0x5ad8ff },
-  lk_ninja: { src: 'Ninja', h: 1.75, keep: '*', hero: true, tint: '#c8ccd4', glow: 0x5ad8ff },
+  lk_paladin: { src: 'Paladin_with_Helmet', h: 1.9, keep: '*', slim: true, hero: true, tint: '#d8d2c8' },
+  lk_blackknight: { src: 'BlackKnight', h: 1.95, keep: '*', slim: true, hero: true, tint: '#c8c4c4' },
+  lk_barbarian: { src: 'Barbarian', h: 1.9, keep: '*', slim: true, hero: true, tint: '#d8cec4' },
+  lk_witch: { src: 'Witch', h: 1.8, keep: '*', slim: true, hero: true, tint: '#d8ccc8', glow: 0xff6a20 },
+  lk_tiefling: { src: 'Tiefling', h: 1.85, keep: '*', slim: true, hero: true, tint: '#d8c8c0', glow: 0xff6a20 },
+  lk_vampire: { src: 'Vampire', h: 1.85, keep: '*', slim: true, hero: true, tint: '#c8c8cc', glow: 0x9dffb0 },
+  lk_druid: { src: 'Druid', h: 1.8, keep: '*', slim: true, hero: true, tint: '#c8d0c4', glow: 0x9dffb0 },
+  lk_ranger: { src: 'Ranger', h: 1.8, keep: '*', slim: true, hero: true, tint: '#c8d0d8', glow: 0x5ad8ff },
+  lk_ninja: { src: 'Ninja', h: 1.75, keep: '*', slim: true, hero: true, tint: '#c8ccd4', glow: 0x5ad8ff },
 });
 KK.byPreset = null;
 // keep:'*' means every static mesh of that model stays (the new models carry no weapons of their own)
