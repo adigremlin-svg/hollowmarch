@@ -4799,7 +4799,7 @@ const KK = {
     bonebinder: { src: 'Rogue_Hooded', h: 1.8, keep: ['Rogue_Cape'], tint: '#9fb8a6', eyes: 0x9dffb0, glow: 0x9dffb0, hero: true },
     tidecaller: { src: 'Rogue', h: 1.78, keep: ['Rogue_Cape'], tint: '#9fd4ee', glow: 0x5ad8ff, hero: true },
     gravebound: { src: 'Skeleton_Warrior', h: 1.85, keep: ['Skeleton_Warrior_Helmet'], eyes: 0xff5a30, skel: true },
-    saltwight: { src: 'Skeleton_Rogue', h: 1.85, keep: ['Skeleton_Rogue_Hood', 'Skeleton_Rogue_Cape'], tint: '#e6f4ff', eyes: 0x9ad8ff, skel: true },
+    saltwight: { src: 'Skeleton_Rogue', h: 1.85, keep: ['Skeleton_Rogue_Hood', 'Skeleton_Rogue_Cape'], tint: '#b8c4cc', eyes: 0x9ad8ff, skel: true },
     thrall: { src: 'Skeleton_Minion', h: 1.7, keep: [], tint: '#d2ecd8', eyes: 0x66ff99, skel: true },
     golem: { src: 'Skeleton_Golem', h: 2.75, keep: ['Skeleton_Golem_Head'], tint: '#e4eadf', eyes: 0x66ff99, skel: true, headS: 1, slim: true },
     chanter: { src: 'Skeleton_Mage', h: 1.75, keep: ['Skeleton_Mage_Hat'], tint: '#d2ecd8', eyes: 0x66ff99, skel: true, weapon: 'staff' },
@@ -5478,7 +5478,7 @@ Object.assign(MODEL_PRESETS, {
 // rigged skeleton models where they fit (falls back to the presets above)
 Object.assign(KK.MAP, {
   cryptwarden: { src: 'Skeleton_Warrior', h: 2.15, keep: ['Skeleton_Warrior_Helmet'], tint: '#d8c8a0', eyes: 0xffb030, skel: true },
-  saltarcher: { src: 'Skeleton_Minion', h: 1.8, keep: [], tint: '#fff8ec', eyes: 0x9ad8ff, skel: true, weapon: 'bow' },
+  saltarcher: { src: 'Skeleton_Minion', h: 1.8, keep: [], tint: '#cfc6b4', eyes: 0x9ad8ff, skel: true, weapon: 'bow' },
   hollowmonk: { src: 'Skeleton_Rogue', h: 1.85, keep: ['Skeleton_Rogue_Hood', 'Skeleton_Rogue_Cape'], tint: '#a8c0a0', eyes: 0x9affd0, skel: true },
   rootcaller: { src: 'Skeleton_Mage', h: 1.8, keep: ['Skeleton_Mage_Hat'], tint: '#d8c090', eyes: 0xaaff44, skel: true, weapon: 'staff' },
 });
@@ -5842,7 +5842,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v67';
+const HM_VERSION = 'v68';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -7537,13 +7537,13 @@ const NATURE_GLB = "Z2xURgIAAADcBAEAFIwAAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Imds
 // skipped when off screen), no textures and no lights.
 const NATURE = {
   ZONES: {
-    wild: { pal: { woodBark: '#3e2e22', woodInner: '#7a6248', grass: '#4a5a2a', stone: '#6e6c62', stoneDark: '#4e4c46', colorRed: '#7a2a20', colorTan: '#8a7050', _defaultMat: '#b8ae98' },
+    wild: { pal: { woodBark: '#3e2e22', woodInner: '#6a5440', grass: '#4a5a2a', stone: '#5e5c54', stoneDark: '#44423c', colorRed: '#6a2a20', colorTan: '#7a6448', _defaultMat: '#7e7868' },
       clutter: { grass_large: 5, grass_leafs: 4, plant_bush: 3, mushroom_red: 2, mushroom_tan: 2, rock_smallA: 2, stone_smallB: 1, flower_redA: 1, log: 1 },
       edge: { stump_old: 3, stump_round: 2, log_large: 2, statue_head: 1, statue_ring: 1, rock_tallA: 1, stone_tallB: 1 } },
-    barrens: { pal: { woodBark: '#6a5a48', woodInner: '#a08c70', grass: '#7a7650', stone: '#b8b0a0', stoneDark: '#8a8478', colorRed: '#8a5a40', colorTan: '#a08a6a', _defaultMat: '#d8d0c0' },
+    barrens: { pal: { woodBark: '#5a4a3a', woodInner: '#7e6c56', grass: '#66623e', stone: '#8a8274', stoneDark: '#6a645a', colorRed: '#7a4a34', colorTan: '#86725a', _defaultMat: '#948a7a' },
       clutter: { rock_smallA: 4, stone_smallB: 4, grass_leafs: 2, plant_bush: 1, log: 1 },
       edge: { stone_tallB: 3, stone_largeA: 3, rock_tallE: 2, statue_block: 2, statue_ring: 1, stump_old: 1 } },
-    weald: { pal: { woodBark: '#3a3028', woodInner: '#7a6a52', grass: '#3e5034', stone: '#7a807a', stoneDark: '#565c58', colorRed: '#6a3a5a', colorTan: '#9a8a6a', _defaultMat: '#c0b8a8' },
+    weald: { pal: { woodBark: '#3a3028', woodInner: '#6a5c48', grass: '#3e5034', stone: '#646a64', stoneDark: '#484e4a', colorRed: '#5a3450', colorTan: '#7e7058', _defaultMat: '#868078' },
       clutter: { grass_large: 4, grass_leafs: 3, plant_bush: 3, mushroom_red: 3, mushroom_tan: 3, stone_smallB: 2, log: 1 },
       edge: { stump_old: 3, stump_round: 2, log_large: 2, statue_head: 2, statue_ring: 1, statue_block: 1, rock_tallA: 1 } },
     steppe: { pal: { woodBark: '#241a16', woodInner: '#5a3a26', grass: '#3a3426', stone: '#4a4440', stoneDark: '#2e2a28', colorRed: '#b04a1a', colorTan: '#6a5040', _defaultMat: '#8a8078' },
@@ -8188,18 +8188,18 @@ const QM = {
     hexer: ['imp', 1.35, 'fly2', 4, { Demon_Main: '#6a3a8a', Black: '#1a0e24' }, 0xc070ff],
     mirelurch: ['frog', 1.45, 'frog', 3.5, { Green: '#4e5a30', Yellow: '#8a7a40', Red: '#6a2a1a' }],
     spinehog: ['slime_spiky', 1.05, 'slime', 3, { Green_Main: '#6a4a30' }],
-    wraith: ['ghost', 1.9, 'fly', 4, { Ghost_Main: '#a8c8e0' }],
+    wraith: ['ghost', 1.9, 'fly', 4, { Ghost_Main: '#7a94aa' }],
     bloat: ['slime_green', 1.55, 'slime', 2.5, { Green_Main: '#8aa030' }],
-    glassling: ['pebble_flyer', 1.25, 'fly2', 4, { Goleling_Main: '#bfe8ff', Goleling_Secondary: '#6aa8d8' }],
-    scuttler: ['crab', 0.95, 'slime', 3.5, { Main: '#e8dcc8', Main_Dark: '#b8a890' }],
+    glassling: ['pebble_flyer', 1.25, 'fly2', 4, { Goleling_Main: '#8ab8d8', Goleling_Secondary: '#4a7aa8' }],
+    scuttler: ['crab', 0.95, 'slime', 3.5, { Main: '#b0a490', Main_Dark: '#7e735e' }],
     stonehusk: ['yeti', 2.3, 'chr', 4, { Yeti_Main: '#8a8a80', Yeti_Secondary: '#5a5a52' }],
-    lichenseer: ['mushroom_imp', 1.35, 'slime', 3, { MushroomKing_Main: '#8aa070', MushroomKing_Secondary: '#d8d0b0' }],
+    lichenseer: ['mushroom_imp', 1.35, 'slime', 3, { MushroomKing_Main: '#6a8050', MushroomKing_Secondary: '#a09878' }],
     basilisk: ['dino', 1.7, 'chr', 4.5, { Dino_Main: '#7a7a6a', Dino_Secondary: '#4a4a40' }],
     hoardling: ['goblin', 1.2, 'enemy', 5, '#ffd070'],
     cinderhound: ['wolf_cartoon', 1.0, 'wolfc', 5, '#a85030'],
     bogcrone: ['zombie_grunt', 1.8, 'enemy', 4, '#9ab080'],
     brinelurker: ['slime_horned', 1.6, 'slime', 3, { Main: '#4a7a80', Main_Dark: '#2a4a50' }],
-    prismshade: ['jelly_flyer', 1.6, 'fly', 4, { Glub_Main: '#9ad8ff', Wings: '#e0f4ff' }],
+    prismshade: ['jelly_flyer', 1.6, 'fly', 4, { Glub_Main: '#6aa8d0', Wings: '#a8c8e0' }],
     briarstag: ['stag', 1.95, 'stag', 6, '#9aa878'],
     pyrehound: ['wolf', 1.1, 'wolf', 5, '#b04a28'],
     magmaborn: ['orc_brute', 2.3, 'chrW', 4, { Orc_Main: '#3a2620', Orc_Secondary: '#ff7a20', Orc_Hair: '#ff9a30' }],
@@ -8207,9 +8207,9 @@ const QM = {
     ashwraith: ['ghost', 1.9, 'fly', 4, { Ghost_Main: '#6a5a50' }],
     // bosses
     matriarch: ['mushroom_king', 3.4, 'chr', 4, { MushroomKing_Main: '#5a7a3a', MushroomKing_Secondary: '#c8a0c0', Orc_Main: '#6a5a40' }],
-    regent: ['demon_blue', 3.6, 'chrW', 4, { BlueDemon_Main: '#bfe8ff', BlueDemon_Secondary: '#5aa8e0' }],
+    regent: ['demon_blue', 3.6, 'chrW', 4, { BlueDemon_Main: '#5a7e98', BlueDemon_Secondary: '#2a5478' }],
     hollowking: ['monarch', 3.8, 'king', 4, { Metal: '#b8b0a0', Metal_Dark: '#76716a', Blue: '#5e5a66', DarkBrown: '#4a423a', Beige: '#a89c88', Skin: '#a8a49a', Hair_White: '#d8d4cc', Gold: '#d8a840', Eye: '#ffb040' }],
-    unwept: ['ghost_skull', 3.4, 'fly2', 4, { Ghost_Main: '#e0f4ff', Ghost_Secondary: '#8ab8d8' }],
+    unwept: ['ghost_skull', 3.4, 'fly2', 4, { Ghost_Main: '#7890a4', Ghost_Secondary: '#3e5e7a' }],
     sovereign: ['demon', 4.4, 'chrW', 4, { Demon_Main: '#6a1a0a', Black: '#1a0806' }],
   },
   ready: false,
@@ -8225,7 +8225,7 @@ const QM = {
           const idle = clips.Idle || clips.Flying_Idle || clips.Frog_Idle || clips.Idle_Sword || g.animations[0], mx = new THREE.AnimationMixer(g.scene); if (idle) { mx.clipAction(idle).play(); mx.update(0.3); }
           g.scene.updateMatrixWorld(true); const box = new THREE.Box3(); g.scene.traverse(o => { if (o.isSkinnedMesh) { o.computeBoundingBox(); box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } else if (o.isMesh) box.expandByObject(o, true); });
           mx.stopAllAction(); mx.uncacheRoot(g.scene);
-          g.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (!o.geometry.attributes.normal) m.flatShading = true; if (m.isMeshStandardMaterial) { m.roughness = Math.max(m.roughness, 0.8); m.metalness = Math.min(m.metalness, 0.1); } m.needsUpdate = true; } });
+          g.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (!o.geometry.attributes.normal) m.flatShading = true; if (m.color) m.color.multiplyScalar(0.8); if (m.isMeshStandardMaterial) { m.roughness = Math.max(m.roughness, 0.8); m.metalness = Math.min(m.metalness, 0.1); } m.needsUpdate = true; } });
           GLBM.tpl['q_' + k] = { scene: g.scene, clips, minY: box.min.y, h: box.max.y - box.min.y };
           await new Promise(r => setTimeout(r, 0)); // keep the game responsive while parsing
         } catch (e) { console.warn('qmodel', k, e); }
@@ -8240,9 +8240,9 @@ const QM = {
 };
 // recolour by material name (each monster kind shares one set of cloned materials)
 GLBM.build = wrap(GLBM.build, function (orig, key) {
-  const rig = orig.call(this, key); if (!rig) return rig; const C = this.MAP[key]; if (!C || !C.pal) return rig;
-  const cache = (C._mats = C._mats || new Map());
-  rig.root.traverse(o => { if (!o.isMesh) return; const one = m0 => { if (!C.pal[m0.name]) return m0; if (!cache.has(m0)) { const m = m0.clone(); m.color = new THREE.Color(C.pal[m0.name]); cache.set(m0, m); } return cache.get(m0); }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
+  const rig = orig.call(this, key); if (!rig) return rig; const C = this.MAP[key]; if (!C || !C.qm) return rig;
+  const cache = (C._mats = C._mats || new Map()), MAXL = 0.4; // nothing brighter than a darkish grey, so pale models don't glow white in the dark zones
+  rig.root.traverse(o => { if (!o.isMesh) return; const one = m0 => { const k = m0.name || m0.uuid; if (!cache.has(k)) { const m = m0.clone(); const c = C.pal && C.pal[m0.name] ? new THREE.Color(C.pal[m0.name]).multiplyScalar(0.85) : m0.color.clone(); const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; if (l > MAXL) c.multiplyScalar(MAXL / l); m.color = c; if (m.emissive) { m.emissive.setRGB(0, 0, 0); m.emissiveMap = null; } if (m.map && !C.pal) {}  cache.set(k, m); } return cache.get(k); }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
   return rig;
 });
 // the animated model wins over the procedural one (and over the older quadruped/preset overrides)

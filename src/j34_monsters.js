@@ -25,7 +25,7 @@ Object.assign(MODEL_PRESETS, {
 // rigged skeleton models where they fit (falls back to the presets above)
 Object.assign(KK.MAP, {
   cryptwarden: { src: 'Skeleton_Warrior', h: 2.15, keep: ['Skeleton_Warrior_Helmet'], tint: '#d8c8a0', eyes: 0xffb030, skel: true },
-  saltarcher: { src: 'Skeleton_Minion', h: 1.8, keep: [], tint: '#fff8ec', eyes: 0x9ad8ff, skel: true, weapon: 'bow' },
+  saltarcher: { src: 'Skeleton_Minion', h: 1.8, keep: [], tint: '#cfc6b4', eyes: 0x9ad8ff, skel: true, weapon: 'bow' },
   hollowmonk: { src: 'Skeleton_Rogue', h: 1.85, keep: ['Skeleton_Rogue_Hood', 'Skeleton_Rogue_Cape'], tint: '#a8c0a0', eyes: 0x9affd0, skel: true },
   rootcaller: { src: 'Skeleton_Mage', h: 1.8, keep: ['Skeleton_Mage_Hat'], tint: '#d8c090', eyes: 0xaaff44, skel: true, weapon: 'staff' },
 });

@@ -4,13 +4,13 @@
 // skipped when off screen), no textures and no lights.
 const NATURE = {
   ZONES: {
-    wild: { pal: { woodBark: '#3e2e22', woodInner: '#7a6248', grass: '#4a5a2a', stone: '#6e6c62', stoneDark: '#4e4c46', colorRed: '#7a2a20', colorTan: '#8a7050', _defaultMat: '#b8ae98' },
+    wild: { pal: { woodBark: '#3e2e22', woodInner: '#6a5440', grass: '#4a5a2a', stone: '#5e5c54', stoneDark: '#44423c', colorRed: '#6a2a20', colorTan: '#7a6448', _defaultMat: '#7e7868' },
       clutter: { grass_large: 5, grass_leafs: 4, plant_bush: 3, mushroom_red: 2, mushroom_tan: 2, rock_smallA: 2, stone_smallB: 1, flower_redA: 1, log: 1 },
       edge: { stump_old: 3, stump_round: 2, log_large: 2, statue_head: 1, statue_ring: 1, rock_tallA: 1, stone_tallB: 1 } },
-    barrens: { pal: { woodBark: '#6a5a48', woodInner: '#a08c70', grass: '#7a7650', stone: '#b8b0a0', stoneDark: '#8a8478', colorRed: '#8a5a40', colorTan: '#a08a6a', _defaultMat: '#d8d0c0' },
+    barrens: { pal: { woodBark: '#5a4a3a', woodInner: '#7e6c56', grass: '#66623e', stone: '#8a8274', stoneDark: '#6a645a', colorRed: '#7a4a34', colorTan: '#86725a', _defaultMat: '#948a7a' },
       clutter: { rock_smallA: 4, stone_smallB: 4, grass_leafs: 2, plant_bush: 1, log: 1 },
       edge: { stone_tallB: 3, stone_largeA: 3, rock_tallE: 2, statue_block: 2, statue_ring: 1, stump_old: 1 } },
-    weald: { pal: { woodBark: '#3a3028', woodInner: '#7a6a52', grass: '#3e5034', stone: '#7a807a', stoneDark: '#565c58', colorRed: '#6a3a5a', colorTan: '#9a8a6a', _defaultMat: '#c0b8a8' },
+    weald: { pal: { woodBark: '#3a3028', woodInner: '#6a5c48', grass: '#3e5034', stone: '#646a64', stoneDark: '#484e4a', colorRed: '#5a3450', colorTan: '#7e7058', _defaultMat: '#868078' },
       clutter: { grass_large: 4, grass_leafs: 3, plant_bush: 3, mushroom_red: 3, mushroom_tan: 3, stone_smallB: 2, log: 1 },
       edge: { stump_old: 3, stump_round: 2, log_large: 2, statue_head: 2, statue_ring: 1, statue_block: 1, rock_tallA: 1 } },
     steppe: { pal: { woodBark: '#241a16', woodInner: '#5a3a26', grass: '#3a3426', stone: '#4a4440', stoneDark: '#2e2a28', colorRed: '#b04a1a', colorTan: '#6a5040', _defaultMat: '#8a8078' },

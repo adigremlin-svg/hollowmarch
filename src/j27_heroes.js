@@ -9,7 +9,7 @@ const KK = {
     bonebinder: { src: 'Rogue_Hooded', h: 1.8, keep: ['Rogue_Cape'], tint: '#9fb8a6', eyes: 0x9dffb0, glow: 0x9dffb0, hero: true },
     tidecaller: { src: 'Rogue', h: 1.78, keep: ['Rogue_Cape'], tint: '#9fd4ee', glow: 0x5ad8ff, hero: true },
     gravebound: { src: 'Skeleton_Warrior', h: 1.85, keep: ['Skeleton_Warrior_Helmet'], eyes: 0xff5a30, skel: true },
-    saltwight: { src: 'Skeleton_Rogue', h: 1.85, keep: ['Skeleton_Rogue_Hood', 'Skeleton_Rogue_Cape'], tint: '#e6f4ff', eyes: 0x9ad8ff, skel: true },
+    saltwight: { src: 'Skeleton_Rogue', h: 1.85, keep: ['Skeleton_Rogue_Hood', 'Skeleton_Rogue_Cape'], tint: '#b8c4cc', eyes: 0x9ad8ff, skel: true },
     thrall: { src: 'Skeleton_Minion', h: 1.7, keep: [], tint: '#d2ecd8', eyes: 0x66ff99, skel: true },
     golem: { src: 'Skeleton_Golem', h: 2.75, keep: ['Skeleton_Golem_Head'], tint: '#e4eadf', eyes: 0x66ff99, skel: true, headS: 1, slim: true },
     chanter: { src: 'Skeleton_Mage', h: 1.75, keep: ['Skeleton_Mage_Hat'], tint: '#d2ecd8', eyes: 0x66ff99, skel: true, weapon: 'staff' },
