@@ -6,6 +6,7 @@ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c =>
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== GAME).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return; const u = new URL(r.url);
+  if (/\/music\//.test(u.pathname)) return; // v72: streamed music (range requests) goes straight to the network
   if (u.origin === location.origin && /\/game\.html$/.test(u.pathname)) {
     e.respondWith(caches.open(GAME).then(c => c.match(u.pathname.split('/').pop() + u.search).then(hit => hit || c.match(r)).then(hit => hit || fetch(r))));
     return; }

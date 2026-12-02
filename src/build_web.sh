@@ -18,4 +18,4 @@ raw = s.encode('utf-8'); V = hashlib.sha1(raw).hexdigest()[:12]; SZ = len(raw)
 loader = open('loader.html').read().replace('__V__', V).replace('__SZ__', str(SZ)).replace('__HEAD__', head)
 open('web/index.html', 'w').write(loader)
 PY
-cp thumb.jpg web/ 2>/dev/null; cp pwa/* web/; wc -c web/index.html web/game.html
+cp thumb.jpg web/ 2>/dev/null; cp -r pwa/* web/; wc -c web/index.html web/game.html
