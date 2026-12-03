@@ -3699,7 +3699,7 @@ recalc = wrap(recalc, function (orig, p) {
   if (a.insight) { S.mf += 2 * a.insight; S.gf += 2 * a.insight; }
   if (a.celerity) { S.ias += a.celerity; S.fcr += a.celerity; }
   if (a.ward && S.res) for (const k in S.res) S.res[k] = Math.min(75, S.res[k] + a.ward);
-  const T = (p.torment || 0); if (T) { S.mf += 30 * T; S.gf += 20 * T; }
+  const T = (p.torment || 0); if (T) { S.mf += 12 * T; S.gf += 20 * T; }
   if (RES[p.cls]) { S.maxMana = 100 + 2 * (p.level - 1); S.manaRegen = p.cls === 'warden' ? 0 : 0.4; }
   p.lp = lpActive(p);
   p.life = Math.min(p.life, S.maxLife); p.mana = Math.min(p.mana, S.maxMana);
@@ -3754,7 +3754,7 @@ killMonster = wrap(killMonster, function (orig, m, src) {
   const tides = p.season && seasonTheme(p) === 'tides', k = tides ? 2 : 1;
   if (m.boss) { for (let i = 0; i < 3; i++) spawnGlobe(m.x, m.z); } else if (chance((m.unique ? 1 : m.champ ? 0.5 : 0.1) * k)) spawnGlobe(m.x, m.z);
   if (m.kind === 'hoardling') hoardlingLoot(m);
-  const T = (p.torment || 0); if (T && chance(0.004 * T * (m.champ || m.unique ? 4 : 1))) spawnLoot(genGear(m.lvl + 1, 300, 'unique'), m.x, m.z, 0, 1);
+  const T = (p.torment || 0); if (T && chance(0.0015 * T * (m.champ || m.unique ? 3 : 1))) spawnLoot(genGear(m.lvl + 1, 300, 'unique'), m.x, m.z, 0, 1);
   if (p.cls === 'bonebinder' && Math.hypot(m.x - p.x, m.z - p.z) < 14) gainRes(p, 6);
   lpOnKill(m);
 });
@@ -3788,7 +3788,7 @@ spawnMonster = wrap(spawnMonster, function (orig, z, kind, x, y, lvl, o = {}) {
   return m;
 });
 function tormentHTML(p) { if ((p.level || 1) < 10 && (p.maxDiff || 0) < 2) return ''; const T = p.torment || 0;
-  return `<h2 style="margin-top:12px;font-size:15px">Torment</h2><div class="g" style="font-size:12px;color:var(--dim);margin-bottom:6px">From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +30% magic find and more unique drops.</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${Array.from({ length: 11 }, (_, i) => `<button class="btn${i === T ? ' on' : ''}" data-tor="${i}" style="padding:5px 0">${i ? 'T' + i : 'Off'}</button>`).join('')}</div>`; }
+  return `<h2 style="margin-top:12px;font-size:15px">Torment</h2><div class="g" style="font-size:12px;color:var(--dim);margin-bottom:6px">From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +12% magic find, better and rarer items.</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${Array.from({ length: 11 }, (_, i) => `<button class="btn${i === T ? ' on' : ''}" data-tor="${i}" style="padding:5px 0">${i ? 'T' + i : 'Off'}</button>`).join('')}</div>`; }
 UI.renderWay = wrap(UI.renderWay, function (orig) { orig.call(this); if (this.wayMode === 'rift') return; const el = $('#pWay'), p = G.player; if (!ZONES[G.zone.id].safe) return; el.insertAdjacentHTML('beforeend', tormentHTML(p)); el.querySelectorAll('[data-tor]').forEach(b => b.onclick = () => { p.torment = +b.dataset.tor; recalc(p); AudioSys.play('click'); toast(p.torment ? `Torment ${p.torment}. New foes will be far deadlier.` : 'Torment off.', '#d2423a'); this.renderWay(); }); });
 
 // ---------- 9. wandering rifts and rift keys ----------
@@ -5857,7 +5857,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v82';
+const HM_VERSION = 'v83';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -9085,7 +9085,7 @@ pickTarget = wrap(pickTarget, function (orig, m) {
     if (m.hunter === undefined) m.hunter = Math.random() < 0.35; const pick = m.boss || m.unique || m.champ || m.wb || m.hunter || (m.D && m.D.ai && m.D.ai !== 'melee');
     if (pick) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < 12) return [p, d]; } } catch (e) { } return r;
 });
-try { for (const [a, b] of [['From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +30% magic find and more unique drops.', 'De la nivelul 10, pe orice dificultate. Fiecare treaptă: +50% viață monștri, +18% damage monștri, +35% experiență, +30% magic find și mai multe unique.'], ['New foes will be far deadlier.', 'Monștrii noi vor fi mult mai periculoși.']]) LANGX.map.set(a, b); } catch (e) { }
+try { for (const [a, b] of [['From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +12% magic find, better and rarer items.', 'De la nivelul 10, pe orice dificultate. Fiecare treaptă: +50% viață monștri, +18% damage monștri, +35% experiență, +12% magic find, iteme mai bune și mai rare.'], ['New foes will be far deadlier.', 'Monștrii noi vor fi mult mai periculoși.']]) LANGX.map.set(a, b); } catch (e) { }
 window.__BAL2 = BAL2; BAL2.hit = (pkt, src) => damagePlayer(pkt, src);
 try { if (window.__DATA) window.__DATA.BASES = BASES; } catch (e) { }
 BAL2.pick = m => pickTarget(m);
@@ -9110,6 +9110,45 @@ damagePlayer = wrap(damagePlayer, function (orig, pkt, src, ...a) {
   return orig(pkt, src, ...a);
 });
 window.__CBAL = CBAL;
+// ===================== v83: difficulty always on screen, Torment that applies at once, loot that follows difficulty =====================
+// 1. A small badge (top left) always shows the difficulty and Torment, e.g. "Smouldering · T4".
+// 2. Changing Torment rebuilds every map you had loaded, so the new strength applies right away (before, maps already
+//    visited kept their old monsters until they were regenerated).
+// 3. Drops from monsters, champions and bosses get better with difficulty and Torment: higher item level, more magic
+//    find, stronger properties, a chance to upgrade rarity, and Ancient (and from T4, very rare Primal) uniques and set
+//    items on every difficulty, not only on Blackfire.
+const DLOOT = {
+  drop: 0, lastT: null,
+  lv() { const p = G.player; return { d: (p && p.difficulty) || 0, T: (p && p.torment) || 0 }; },
+  badge() {
+    let b = $('#diffBadge'); if (!b) { b = document.createElement('div'); b.id = 'diffBadge'; document.body.appendChild(b); }
+    const { d, T } = this.lv(), D = DIFFS[d] || DIFFS[0], h = `${esc(D.name)}${T ? ` · <b>T${T}</b>` : ''}`; if (b._h !== h) { b._h = h; b.innerHTML = h; b.style.color = D.col || '#e6dcc6'; }
+    const rb = $('#riftbar'); b.classList.toggle('low', !!(rb && !rb.hidden)); b.hidden = inTitle || !G.player;
+  },
+  watch() {
+    const p = G.player; if (!p) return; const T = p.torment || 0; if (this.lastT === null) { this.lastT = T; return; } if (T === this.lastT) return; this.lastT = T;
+    for (const k in G.zones) { if (G.zone && k === G.zone.id) continue; const z = G.zones[k]; if (z && z.group) scene.remove(z.group); delete G.zones[k]; }
+    if (G.zone && !ZONES[G.zone.id].safe) for (const m of G.zone.monsters) if (!m.dead && !m.boss) { const k = (1 + 0.5 * T) / (1 + 0.5 * (m._T || 0)); m.life = Math.round(m.life * k); m.maxLife = Math.round(m.maxLife * k); m._T = T; }
+  },
+  k() { const { d, T } = this.lv(); return 1 + 0.08 * d + 0.03 * T; },
+};
+spawnMonster = wrap(spawnMonster, function (orig, ...a) { const m = orig(...a); try { if (m && G.player) m._T = G.player.torment || 0; } catch (e) { } return m; });
+killMonster = wrap(killMonster, function (orig, ...a) { DLOOT.drop++; try { return orig(...a); } finally { DLOOT.drop--; } });
+genGear = wrap(genGear, function (orig, ilvl, mf = 0, force) {
+  if (!DLOOT.drop) return orig(ilvl, mf, force);
+  const { d, T } = DLOOT.lv(); ilvl = ilvl + 2 * d + Math.floor(T / 2); mf = mf + 25 * d;
+  // a chance to lift the rarity one step
+  if (!force && chance(0.03 * T + 0.06 * d)) force = chance(0.08) ? 'unique' : 'rare';
+  const it = orig(ilvl, mf, force);
+  try { if (it && !it.tier && (it.rarity === 'magic' || it.rarity === 'rare')) { const k = DLOOT.k(); if (k > 1) for (const key in it.mods) { const v = it.mods[key]; if (typeof v === 'number' && key !== 'allSkills' && !key.startsWith('fx_') && v > 0) it.mods[key] = Math.max(v + (v >= 3 ? 1 : 0), Math.round(v * k)); } }
+    if (it && !it.tier && (it.rarity === 'unique' || it.rarity === 'set') && !it.rw && !endgameOn() && (d || T)) { const primal = T >= 4 ? 0.002 * T + 0.002 * d : 0, ancient = 0.02 + 0.03 * d + 0.012 * T; if (chance(primal)) applyTier(it, 'primal'); else if (chance(ancient)) applyTier(it, 'ancient'); }
+  } catch (e) { console.warn('dloot', e); }
+  return it;
+});
+simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); try { DLOOT.watch(); } catch (e) { } return r; });
+UI.update = wrap(UI.update, function (orig, ...a) { const r = orig.apply(this, a); try { DLOOT.badge(); } catch (e) { } return r; });
+{ const st = document.createElement('style'); st.textContent = `#diffBadge{position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:5;background:rgba(10,7,5,.72);border:1px solid #5a4630;border-radius:4px;padding:2px 8px;font:600 12px 'Alegreya Sans',sans-serif;pointer-events:none;letter-spacing:.02em}#diffBadge b{color:#ff5a4a}#diffBadge.low{top:calc(52px + env(safe-area-inset-top,0px))}body.winopen #diffBadge{display:none}`; document.head.appendChild(st); }
+window.__DLOOT = DLOOT;
 
 // ===================== ASSET LOADER (procedural-first, never blocks) =====================
 const AssetLoader = {

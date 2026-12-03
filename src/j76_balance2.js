@@ -56,7 +56,7 @@ pickTarget = wrap(pickTarget, function (orig, m) {
     if (m.hunter === undefined) m.hunter = Math.random() < 0.35; const pick = m.boss || m.unique || m.champ || m.wb || m.hunter || (m.D && m.D.ai && m.D.ai !== 'melee');
     if (pick) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < 12) return [p, d]; } } catch (e) { } return r;
 });
-try { for (const [a, b] of [['From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +30% magic find and more unique drops.', 'De la nivelul 10, pe orice dificultate. Fiecare treaptă: +50% viață monștri, +18% damage monștri, +35% experiență, +30% magic find și mai multe unique.'], ['New foes will be far deadlier.', 'Monștrii noi vor fi mult mai periculoși.']]) LANGX.map.set(a, b); } catch (e) { }
+try { for (const [a, b] of [['From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +12% magic find, better and rarer items.', 'De la nivelul 10, pe orice dificultate. Fiecare treaptă: +50% viață monștri, +18% damage monștri, +35% experiență, +12% magic find, iteme mai bune și mai rare.'], ['New foes will be far deadlier.', 'Monștrii noi vor fi mult mai periculoși.']]) LANGX.map.set(a, b); } catch (e) { }
 window.__BAL2 = BAL2; BAL2.hit = (pkt, src) => damagePlayer(pkt, src);
 try { if (window.__DATA) window.__DATA.BASES = BASES; } catch (e) { }
 BAL2.pick = m => pickTarget(m);

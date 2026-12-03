@@ -129,7 +129,7 @@ recalc = wrap(recalc, function (orig, p) {
   if (a.insight) { S.mf += 2 * a.insight; S.gf += 2 * a.insight; }
   if (a.celerity) { S.ias += a.celerity; S.fcr += a.celerity; }
   if (a.ward && S.res) for (const k in S.res) S.res[k] = Math.min(75, S.res[k] + a.ward);
-  const T = (p.torment || 0); if (T) { S.mf += 30 * T; S.gf += 20 * T; }
+  const T = (p.torment || 0); if (T) { S.mf += 12 * T; S.gf += 20 * T; }
   if (RES[p.cls]) { S.maxMana = 100 + 2 * (p.level - 1); S.manaRegen = p.cls === 'warden' ? 0 : 0.4; }
   p.lp = lpActive(p);
   p.life = Math.min(p.life, S.maxLife); p.mana = Math.min(p.mana, S.maxMana);
@@ -184,7 +184,7 @@ killMonster = wrap(killMonster, function (orig, m, src) {
   const tides = p.season && seasonTheme(p) === 'tides', k = tides ? 2 : 1;
   if (m.boss) { for (let i = 0; i < 3; i++) spawnGlobe(m.x, m.z); } else if (chance((m.unique ? 1 : m.champ ? 0.5 : 0.1) * k)) spawnGlobe(m.x, m.z);
   if (m.kind === 'hoardling') hoardlingLoot(m);
-  const T = (p.torment || 0); if (T && chance(0.004 * T * (m.champ || m.unique ? 4 : 1))) spawnLoot(genGear(m.lvl + 1, 300, 'unique'), m.x, m.z, 0, 1);
+  const T = (p.torment || 0); if (T && chance(0.0015 * T * (m.champ || m.unique ? 3 : 1))) spawnLoot(genGear(m.lvl + 1, 300, 'unique'), m.x, m.z, 0, 1);
   if (p.cls === 'bonebinder' && Math.hypot(m.x - p.x, m.z - p.z) < 14) gainRes(p, 6);
   lpOnKill(m);
 });
@@ -218,7 +218,7 @@ spawnMonster = wrap(spawnMonster, function (orig, z, kind, x, y, lvl, o = {}) {
   return m;
 });
 function tormentHTML(p) { if ((p.level || 1) < 10 && (p.maxDiff || 0) < 2) return ''; const T = p.torment || 0;
-  return `<h2 style="margin-top:12px;font-size:15px">Torment</h2><div class="g" style="font-size:12px;color:var(--dim);margin-bottom:6px">From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +30% magic find and more unique drops.</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${Array.from({ length: 11 }, (_, i) => `<button class="btn${i === T ? ' on' : ''}" data-tor="${i}" style="padding:5px 0">${i ? 'T' + i : 'Off'}</button>`).join('')}</div>`; }
+  return `<h2 style="margin-top:12px;font-size:15px">Torment</h2><div class="g" style="font-size:12px;color:var(--dim);margin-bottom:6px">From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +12% magic find, better and rarer items.</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${Array.from({ length: 11 }, (_, i) => `<button class="btn${i === T ? ' on' : ''}" data-tor="${i}" style="padding:5px 0">${i ? 'T' + i : 'Off'}</button>`).join('')}</div>`; }
 UI.renderWay = wrap(UI.renderWay, function (orig) { orig.call(this); if (this.wayMode === 'rift') return; const el = $('#pWay'), p = G.player; if (!ZONES[G.zone.id].safe) return; el.insertAdjacentHTML('beforeend', tormentHTML(p)); el.querySelectorAll('[data-tor]').forEach(b => b.onclick = () => { p.torment = +b.dataset.tor; recalc(p); AudioSys.play('click'); toast(p.torment ? `Torment ${p.torment}. New foes will be far deadlier.` : 'Torment off.', '#d2423a'); this.renderWay(); }); });
 
 // ---------- 9. wandering rifts and rift keys ----------
