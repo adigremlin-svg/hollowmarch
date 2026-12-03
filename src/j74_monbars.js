@@ -16,14 +16,18 @@ const MBAR = {
     const root = m.mesh, sc = root.scale.y || 1; let top = 2;
     try { root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(root); if (isFinite(b.max.y) && b.max.y > 0.5 && b.max.y < 12) top = b.max.y; } catch (e) { }
     const g = new THREE.Group(); g.position.y = (top + 0.35) / sc; g.scale.setScalar(1 / sc);
-    const w = m.boss ? 2.2 : m.unique || m.champ ? 1.3 : Math.min(1.4, 0.8 + (m.rad || 0.45) * 0.6), h = m.boss ? 0.16 : 0.11;
+    const w = m.boss ? 3.2 : m.unique || m.champ || m.wb ? 2.0 : Math.min(1.8, 1.3 + (m.rad || 0.45) * 0.4), h = m.boss ? 0.26 : m.unique || m.champ || m.wb ? 0.2 : 0.17;
     const bg = new THREE.Mesh(this.geo, this.mats.bg); bg.scale.set(w + 0.07, h + 0.06, 1); bg.renderOrder = 996;
     const lag = new THREE.Mesh(this.geo, this.mats.lag); lag.scale.set(w, h, 1); lag.position.z = 0.001; lag.renderOrder = 997;
     const fg = new THREE.Mesh(this.geo, m.unique || m.boss ? this.mats.uniq : m.champ ? this.mats.champ : this.mats.red); fg.scale.set(w, h, 1); fg.position.z = 0.002; fg.renderOrder = 998;
     g.add(bg, lag, fg); root.add(g); m.mbar = { g, fg, lag, w, k: 1, lk: 1 };
   },
   touch(m) { if (!this.on || !m || m.dead || !m.mesh || m.puppet) return; m.engT = G.time; this.live.add(m); },
+  scanT: 0,
+  // monsters that come for you (and bosses near you) show their bar even before the first blow
+  scan() { const p = G.player, z = G.zone; if (!p || !z || !this.on) return; for (const m of z.monsters) { if (m.dead || m.puppet) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if ((m.boss && d < 24) || ((m.state === 'chase' || m.state === 'attack' || m.state === 'cast') && d < 14)) this.touch(m); } },
   tick(dt) {
+    if ((this.scanT -= dt) <= 0) { this.scanT = 0.25; try { this.scan(); } catch (e) { } }
     if (!this.live.size) return; const cq = camera.quaternion;
     for (const m of this.live) {
       const B = m.mbar, gone = m.dead || !this.on || G.time - (m.engT || 0) > this.SHOW || !G.zone || !G.zone.monsters.includes(m);

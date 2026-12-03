@@ -5857,7 +5857,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v78';
+const HM_VERSION = 'v79';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -8893,14 +8893,18 @@ const MBAR = {
     const root = m.mesh, sc = root.scale.y || 1; let top = 2;
     try { root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(root); if (isFinite(b.max.y) && b.max.y > 0.5 && b.max.y < 12) top = b.max.y; } catch (e) { }
     const g = new THREE.Group(); g.position.y = (top + 0.35) / sc; g.scale.setScalar(1 / sc);
-    const w = m.boss ? 2.2 : m.unique || m.champ ? 1.3 : Math.min(1.4, 0.8 + (m.rad || 0.45) * 0.6), h = m.boss ? 0.16 : 0.11;
+    const w = m.boss ? 3.2 : m.unique || m.champ || m.wb ? 2.0 : Math.min(1.8, 1.3 + (m.rad || 0.45) * 0.4), h = m.boss ? 0.26 : m.unique || m.champ || m.wb ? 0.2 : 0.17;
     const bg = new THREE.Mesh(this.geo, this.mats.bg); bg.scale.set(w + 0.07, h + 0.06, 1); bg.renderOrder = 996;
     const lag = new THREE.Mesh(this.geo, this.mats.lag); lag.scale.set(w, h, 1); lag.position.z = 0.001; lag.renderOrder = 997;
     const fg = new THREE.Mesh(this.geo, m.unique || m.boss ? this.mats.uniq : m.champ ? this.mats.champ : this.mats.red); fg.scale.set(w, h, 1); fg.position.z = 0.002; fg.renderOrder = 998;
     g.add(bg, lag, fg); root.add(g); m.mbar = { g, fg, lag, w, k: 1, lk: 1 };
   },
   touch(m) { if (!this.on || !m || m.dead || !m.mesh || m.puppet) return; m.engT = G.time; this.live.add(m); },
+  scanT: 0,
+  // monsters that come for you (and bosses near you) show their bar even before the first blow
+  scan() { const p = G.player, z = G.zone; if (!p || !z || !this.on) return; for (const m of z.monsters) { if (m.dead || m.puppet) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if ((m.boss && d < 24) || ((m.state === 'chase' || m.state === 'attack' || m.state === 'cast') && d < 14)) this.touch(m); } },
   tick(dt) {
+    if ((this.scanT -= dt) <= 0) { this.scanT = 0.25; try { this.scan(); } catch (e) { } }
     if (!this.live.size) return; const cq = camera.quaternion;
     for (const m of this.live) {
       const B = m.mbar, gone = m.dead || !this.on || G.time - (m.engT || 0) > this.SHOW || !G.zone || !G.zone.monsters.includes(m);
@@ -8965,6 +8969,98 @@ UI.renderVendor = wrap(UI.renderVendor, function (orig, ...a) {
 { const st = document.createElement('style'); st.textContent = `.qsrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.qtap{min-height:38px;padding:0 12px;font-size:13px}.qtap.on{border-color:var(--gold);color:var(--gold);background:rgba(201,164,99,.16)}body.touch .qtap{min-height:44px}`; document.head.appendChild(st); }
 try { for (const [a, b] of [['Tap to sell: on', 'Vânzare la atingere: pornită'], ['Tap to sell: off', 'Vânzare la atingere: oprită'], ['Tap an item in your pack to sell it.', 'Atinge un item din rucsac ca să-l vinzi.'], ['Tap an item to see its options.', 'Atinge un item ca să vezi opțiunile.'], ['Sell common, magic and rare gear', 'Vinde echipamentul comun, magic și rar']]) LANGX.map.set(a, b); } catch (e) { }
 window.__MBAR = MBAR; window.__QSELL = QSELL; window.__dmgMon = (...a) => damageMonster(...a);
+// ===================== v79: live leaderboard of every hero (website, Firestore "rifts" docs) =====================
+// Each signed-in hero keeps its document rifts/{uid}_{seed} up to date (level, paragon, difficulty, map, last seen).
+// The "Top" panel listens to the collection live (onSnapshot) while it is open, so new levels show up at once.
+const LADDER = {
+  t: 0, last: '', unsub: null, rows: null, err: null, open: false,
+  ok() { return typeof GBOARD !== 'undefined' && GBOARD.ok() && GSIGN.user; },
+  sig(p) { return [p.level, p.paragon || 0, p.difficulty || 0, G.zone && G.zone.id, p.name].join('|'); },
+  async push(force) {
+    const p = G.player; if (!this.ok() || !p || inTitle) return; const s = this.sig(p); const now = Date.now();
+    if (!force && s === this.last && now - (this.at || 0) < 120000) return; this.last = s; this.at = now;
+    const { fs, db } = GSIGN.fb, Z = G.zone && ZONES[G.zone.id];
+    const doc = { uid: GSIGN.user.uid, n: String(p.name || 'Wanderer').slice(0, 16), c: CLASSES[p.cls].name, l: p.level, pg: p.paragon || 0, xp: Math.round(p.xp || 0), dm: p.difficulty || 0, T: p.difficulty === 2 ? (p.torment || 0) : 0, hc: !!p.hardcore, z: Z ? String(Z.name).slice(0, 32) : '', at: now };
+    try { await fs.setDoc(fs.doc(db, 'rifts', GBOARD.id(p)), doc, { merge: true }); this.err = null; } catch (e) { this.err = (e && e.code) || 'error'; console.warn('ladder', this.err); }
+  },
+  tick(dt) { if ((this.t -= dt) > 0) return; this.t = 20; this.push(false); },
+  listen() {
+    if (this.unsub || !this.ok() && !(typeof GBOARD !== 'undefined' && GBOARD.ok())) return; const { fs, db } = GSIGN.fb;
+    try { this.unsub = fs.onSnapshot(fs.query(fs.collection(db, 'rifts'), fs.orderBy('l', 'desc'), fs.limit(60)), snap => { this.rows = snap.docs.map(d => ({ id: d.id, ...d.data() })); this.err = null; this.render(); }, e => { this.err = (e && e.code) || 'error'; this.render(); }); }
+    catch (e) { this.err = 'error'; this.render(); }
+  },
+  stop() { try { if (this.unsub) this.unsub(); } catch (e) { } this.unsub = null; },
+  show() {
+    let el = $('#pLadder'); if (!el) { el = document.createElement('div'); el.id = 'pLadder'; el.className = 'ladder'; document.body.appendChild(el);
+      ['mousedown', 'touchstart', 'pointerdown', 'wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation(), { passive: true })); }
+    el.hidden = false; this.open = true; this.render(); this.push(true); this.listen();
+  },
+  hide() { const el = $('#pLadder'); if (el) el.hidden = true; this.open = false; this.stop(); },
+  render() {
+    const el = $('#pLadder'); if (!el || el.hidden) return; const tr = s => LANGX.tr(s), me = GSIGN && GSIGN.user && GSIGN.user.uid, now = Date.now();
+    let body;
+    if (!window.HM_FIREBASE) body = `<div class="lsub">${tr('The leaderboard works on the website, with Google sign-in.')}</div>`;
+    else if (this.err && !this.rows) body = `<div class="lsub">${this.err === 'permission-denied' ? tr('The leaderboard is not switched on yet.') : tr('The leaderboard could not be reached.')}</div>`;
+    else if (!this.rows) body = `<div class="lsub">${tr('Loading…')}</div>`;
+    else {
+      const rows = this.rows.filter(r => r.n && r.l).sort((a, b) => (b.l - a.l) || ((b.pg || 0) - (a.pg || 0)) || ((b.xp || 0) - (a.xp || 0)));
+      const on = rows.filter(r => now - (r.at || 0) < 180000).length;
+      body = `<div class="lsub">${rows.length} ${tr('heroes')} · <span class="ldot"></span>${on} ${tr('playing now')}${me ? '' : ' · ' + tr('Sign in with Google on the title screen to appear here.')}</div><div class="lwrap"><table class="ltab">` + rows.map((r, i) => {
+        const live = now - (r.at || 0) < 180000, D = DIFFS[r.dm || 0] || DIFFS[0];
+        return `<tr class="${me && r.id.startsWith(me + '_') ? 'me' : ''}"><td class="lr">${i + 1}</td><td>${live ? '<span class="ldot"></span>' : ''}<b>${esc(r.n)}</b>${r.hc ? ' <span style="color:#d2423a">HC</span>' : ''}<div class="lc">${esc(r.c || '')}${r.z ? ' · ' + esc(r.z) : ''}</div></td><td class="ll">${tr('lvl')} ${r.l}${r.pg ? `<div class="lc">P${r.pg}</div>` : ''}</td><td class="ld" style="color:${D.col || '#c9a463'}">${esc(D.name)}${r.T ? ' T' + r.T : ''}${r.t ? `<div class="lc">${tr('Rift')} ${r.t}</div>` : ''}</td></tr>`; }).join('') + '</table></div>';
+    }
+    el.innerHTML = `<div class="lhead"><h2>${tr('Leaderboard')}</h2><button class="x" data-close>×</button></div>${body}`;
+    el.querySelector('[data-close]').onclick = () => { AudioSys.play('click'); this.hide(); };
+  },
+};
+simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); try { LADDER.tick(dt); } catch (e) { } return r; });
+gainXP = wrap(gainXP, function (orig, ...a) { const p = G.player, l0 = p && p.level; const r = orig(...a); try { if (p && p.level !== l0) LADDER.push(true); } catch (e) { } return r; });
+addEventListener('pagehide', () => { try { LADDER.stop(); } catch (e) { } });
+try { UI_ICONS['trophy'] = UI_ICONS['trophy'] || '<path fill="currentColor" d="M128 48h256v48h80v32c0 70-44 118-104 126-18 38-50 62-84 68v58h64v40H172v-40h64v-58c-34-6-66-30-84-68C92 246 48 198 48 128V96h80V48zm-40 88c4 40 26 68 56 78-10-24-16-50-16-78H88zm336 0h-40c0 28-6 54-16 78 30-10 52-38 56-78z"/>'; } catch (e) { }
+{ const tb = $('#topbar'), wb = $('#bWorld') || $('#bParty') || $('#bMap'); if (tb && !$('#bLadder')) { const b = document.createElement('button'); b.id = 'bLadder'; b.className = wb ? wb.className : 'tb'; b.textContent = 'Top'; b.title = 'Leaderboard'; b.onclick = e => { e.stopPropagation(); AudioSys.play('click'); LADDER.open ? LADDER.hide() : LADDER.show(); }; if (wb) wb.before(b); else tb.appendChild(b); } }
+{ const st = document.createElement('style'); st.textContent = `#bLadder::before{-webkit-mask-image:${typeof iconMask === 'function' ? iconMask('trophy') : 'none'};mask-image:${typeof iconMask === 'function' ? iconMask('trophy') : 'none'}}
+.ladder{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:55;width:min(460px,94vw);max-height:84vh;display:flex;flex-direction:column;background:linear-gradient(#241a12,#140e09);border:1px solid #7a5a30;border-radius:8px;box-shadow:0 10px 40px #000c;color:#e8dcc0;font:14px Georgia,serif;padding:10px 12px}
+.ladder .lhead{display:flex;align-items:center;justify-content:space-between}.ladder h2{margin:0;font-size:18px;color:var(--gold,#c9a463)}.ladder .x{position:static}
+.ladder .lsub{font-size:12px;color:#9a8a70;margin:4px 0 6px}.ladder .lwrap{overflow:auto;-webkit-overflow-scrolling:touch}
+.ltab{width:100%;border-collapse:collapse}.ltab td{padding:5px 4px;border-bottom:1px solid #2a2116;vertical-align:top}.ltab .lr{color:#9a8a70;width:22px}.ltab .ll{white-space:nowrap}.ltab .ld{text-align:right;white-space:nowrap;font-size:13px}.ltab .lc{font-size:11px;color:#9a8a70}.ltab tr.me td{background:rgba(201,164,99,.14)}
+.ldot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#4ad86a;margin-right:5px;box-shadow:0 0 6px #4ad86a}`; document.head.appendChild(st); }
+try { for (const [a, b] of [['Leaderboard', 'Clasament'], ['Top', 'Top'], ['heroes', 'eroi'], ['playing now', 'joacă acum'], ['lvl', 'niv.'], ['Rift', 'Rift'], ['Loading…', 'Se încarcă…'], ['The leaderboard works on the website, with Google sign-in.', 'Clasamentul merge pe site, cu logare Google.'], ['The leaderboard is not switched on yet.', 'Clasamentul nu e încă pornit.'], ['The leaderboard could not be reached.', 'Clasamentul nu poate fi accesat acum.'], ['Sign in with Google on the title screen to appear here.', 'Loghează-te cu Google din ecranul de start ca să apari aici.']]) LANGX.map.set(a, b); } catch (e) { }
+window.__LADDER = LADDER;
+// ===================== v79: an easier start, and a game that stays hard =====================
+// Adrian: the first levels were too hard, and later, with good items, monsters and bosses no longer hurt.
+// 1. The v58 early boost (+30% life, +20% damage up to level 16) is removed, and level 1-5 foes lose a little life.
+// 2. From level 10 foes gain life and damage with each level (level 30: about +70% life, +60% damage).
+// 3. Every hit that lands takes at least a share of your maximum life, so gear can't make you untouchable:
+//    3% from a common foe, 4.5% champion, 6% unique or warband leader, 8% boss (more on Smouldering, Blackfire and
+//    each Torment). It starts at level 8 and is full from level 18. Resistances still lower it (down to 40%), and
+//    evade, wards and guard skills still work. A foe can force it at most every 0.35 s.
+try { if (typeof EARLY !== 'undefined') Object.assign(EARLY, { life: 0, dmg: 0, floorLife: 0, floorDmg: 0 }); } catch (e) { }
+const BAL2 = {
+  lifePer: 0.035, dmgPer: 0.03, from: 10,
+  FLOOR: { normal: 0.03, champ: 0.045, unique: 0.06, boss: 0.08 },
+  ramp(lv) { return Math.max(0, Math.min(1, (lv - 8) / 10)); },
+  tier(m) { return m.boss ? 'boss' : m.unique || m.wb ? 'unique' : m.champ ? 'champ' : 'normal'; },
+  diffK() { const p = G.player, d = (p && p.difficulty) || 0; return 1 + 0.25 * d + (d === 2 ? 0.05 * ((p && p.torment) || 0) : 0); },
+};
+monsterStats = wrap(monsterStats, function (orig, kind, lvl) {
+  const s = orig(kind, lvl); try {
+    const k = Math.max(0, lvl - BAL2.from); if (k) { s.life = Math.round(s.life * (1 + BAL2.lifePer * k)); s.dmg = s.dmg.map(v => Math.round(v * (1 + BAL2.dmgPer * k))); }
+    if (lvl <= 5 && !(MONSTERS[kind] && MONSTERS[kind].boss)) s.life = Math.max(1, Math.round(s.life * (0.8 + 0.04 * (lvl - 1))));
+  } catch (e) { } return s;
+});
+damagePlayer = wrap(damagePlayer, function (orig, pkt, src, ...a) {
+  try {
+    const p = G.player; if (!p || p.dead || !src || src.type !== 'monster' || !pkt || !p.S) return orig(pkt, src, ...a);
+    const r = BAL2.ramp(p.level); if (r <= 0) return orig(pkt, src, ...a);
+    if (src._floorT && G.time - src._floorT < 0.35) return orig(pkt, src, ...a);
+    const R = p.S.res, raw = (pkt.phys || 0) + (pkt.fire || 0) + (pkt.cold || 0) + (pkt.light || 0) + (pkt.magic || 0); if (raw <= 0) return orig(pkt, src, ...a);
+    const after = (pkt.phys || 0) + (pkt.fire || 0) * (1 - R.fire / 100) + (pkt.cold || 0) * (1 - R.cold / 100) + (pkt.light || 0) * (1 - R.light / 100) + (pkt.magic || 0);
+    const mit = Math.max(0.4, Math.min(1, after / raw)), floor = p.S.maxLife * BAL2.FLOOR[BAL2.tier(src)] * r * BAL2.diffK() * mit;
+    if (after < floor) { const k = floor / Math.max(0.5, after); pkt = { ...pkt }; for (const f of ['phys', 'fire', 'cold', 'light', 'magic']) if (pkt[f]) pkt[f] *= k; if (!(pkt.phys || pkt.fire || pkt.cold || pkt.light || pkt.magic)) pkt.phys = floor; src._floorT = G.time; }
+  } catch (e) { }
+  return orig(pkt, src, ...a);
+});
+window.__BAL2 = BAL2; BAL2.hit = (pkt, src) => damagePlayer(pkt, src);
 
 // ===================== ASSET LOADER (procedural-first, never blocks) =====================
 const AssetLoader = {
