@@ -5857,7 +5857,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v83';
+const HM_VERSION = 'v84';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -8523,12 +8523,10 @@ try { if (typeof RO_EXACT !== 'undefined') RO_EXACT['Recorded music'] = 'Muzică
 // rift (whose fight is gone) at that act's town. Old saves without a spot use the zone's wayshrine or entrance.
 const RESUME = {
   pend: null,
+  // v84 (Adrian): always come back in the town of the act you were in, at its fire, never out on the map
   plan(p) {
     const id = p && p.zone, Z = id && ZONES[id]; if (!Z || id === 'town') return null;
-    if (id === 'rift' || id.startsWith('rift') || Z.mood === 'boss') { const h = homeOf(id); return h === 'town' ? null : { zone: h, entry: 'start' }; }
-    if (Z.safe) return { zone: id, entry: 'start' };
-    const lp = p.lastPos; if (lp && lp.z === id && isFinite(lp.x) && isFinite(lp.y)) return { zone: id, entry: 'xy', opt: { x: lp.x, z: lp.y } };
-    return { zone: id, entry: p.wps && p.wps.includes(id) ? 'waypoint' : 'start' };
+    const h = Z.safe ? id : homeOf(id); return !h || h === 'town' ? null : { zone: h, entry: 'start' };
   },
 };
 // remember the spot with every save (every 30 s, on each zone change and when the page is closed)
@@ -8539,7 +8537,9 @@ changeZone = wrap(changeZone, function (orig, id, entry, opt) {
   const r = RESUME.pend; if (r && id === 'town' && entry === 'start') { RESUME.pend = null; try { return orig(r.zone, r.entry, r.opt); } catch (e) { console.warn('resume', e); return orig(id, entry, opt); } }
   return orig(id, entry, opt);
 });
-try { if (typeof RO_EXACT !== 'undefined') Object.assign(RO_EXACT, { 'Welcome back. You are where you left off.': 'Bine ai revenit. Ești unde ai rămas.', 'Welcome back to Saltreach.': 'Bine ai revenit în Saltreach.', 'Welcome back to Stillhold.': 'Bine ai revenit în Stillhold.', 'Welcome back to Emberfall.': 'Bine ai revenit în Emberfall.' }); } catch (e) { }
+try { if (typeof RO_EXACT !== 'undefined') Object.assign(RO_EXACT, { 'Welcome back. You are where you left off.': 'Bine ai revenit. Ești unde ai rămas.', 'Welcome back to Saltreach.': 'Bine ai revenit în Saltreach.', 'Welcome back to Stillhold.': 'Bine ai revenit în Stillhold.', 'Welcome back to Emberfall.': 'Bine ai revenit în Emberfall.', 'Welcome back to Cinderwatch.': 'Bine ai revenit în Cinderwatch.' }); } catch (e) { }
+// v84: save every 10 seconds while playing (and still on every map change, when the app goes to the background or closes)
+{ let t10 = 0; simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); try { if (G.player && !inTitle && !G.player.dead && (t10 += dt) > 10) { t10 = 0; saveGame(); } } catch (e) { } return r; }); }
 window.__RES = RESUME;
 // ===================== v74: wayshrines are never lost =====================
 // 1. Walking past a wayshrine attunes it (within 5 units), so you no longer have to stop and tap it.
@@ -9220,7 +9220,7 @@ function showTitle() {
   if (d) $('#bCont').onclick = () => { AudioSys.init(); loadGame(d); };
 }
 function startNew() { AudioSys.init(); const name = ($('#hname').value || 'Wanderer').trim().slice(0, 16) || 'Wanderer'; G.seed = Math.floor(Math.random() * 1e9); const p = createPlayer(titleSel, name); p.hardcore = !!($('#hcChk') && $('#hcChk').checked); p.season = $('#seasonChk') && $('#seasonChk').checked ? currentSeason().id : null; p.riftKeys = 3; p.tut = 0; ensureStash(p); beginGame(p); setTimeout(() => toast('Speak with Elder Corvin by the fire. Press ? for controls.', '#c9a463'), 2800); }
-function loadGame(d) { G.seed = d.seed || 1; const p = playerFromSave(d.player); beginGame(p); toast(ZONES[G.zone && G.zone.id] && !ZONES[G.zone.id].safe ? 'Welcome back. You are where you left off.' : 'Welcome back to ' + (ZONES[G.zone ? G.zone.id : 'town'] || ZONES.town).name + '.', '#c9a463'); }
+function loadGame(d) { G.seed = d.seed || 1; const p = playerFromSave(d.player); beginGame(p); toast('Welcome back to ' + (ZONES[G.zone ? G.zone.id : 'town'] || ZONES.town).name + '.', '#c9a463'); }
 function beginGame(p) {
   inTitle = false; tryLandscape(); scene.add(FX.add.points); restoreDeathScreen(); if (p.tut >= 0) tutStart(p);
   if (G.player && G.player.mesh) scene.remove(G.player.mesh); G.summons.forEach(s => scene.remove(s.mesh)); G.summons = [];

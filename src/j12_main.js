@@ -69,7 +69,7 @@ function showTitle() {
   if (d) $('#bCont').onclick = () => { AudioSys.init(); loadGame(d); };
 }
 function startNew() { AudioSys.init(); const name = ($('#hname').value || 'Wanderer').trim().slice(0, 16) || 'Wanderer'; G.seed = Math.floor(Math.random() * 1e9); const p = createPlayer(titleSel, name); p.hardcore = !!($('#hcChk') && $('#hcChk').checked); p.season = $('#seasonChk') && $('#seasonChk').checked ? currentSeason().id : null; p.riftKeys = 3; p.tut = 0; ensureStash(p); beginGame(p); setTimeout(() => toast('Speak with Elder Corvin by the fire. Press ? for controls.', '#c9a463'), 2800); }
-function loadGame(d) { G.seed = d.seed || 1; const p = playerFromSave(d.player); beginGame(p); toast(ZONES[G.zone && G.zone.id] && !ZONES[G.zone.id].safe ? 'Welcome back. You are where you left off.' : 'Welcome back to ' + (ZONES[G.zone ? G.zone.id : 'town'] || ZONES.town).name + '.', '#c9a463'); }
+function loadGame(d) { G.seed = d.seed || 1; const p = playerFromSave(d.player); beginGame(p); toast('Welcome back to ' + (ZONES[G.zone ? G.zone.id : 'town'] || ZONES.town).name + '.', '#c9a463'); }
 function beginGame(p) {
   inTitle = false; tryLandscape(); scene.add(FX.add.points); restoreDeathScreen(); if (p.tut >= 0) tutStart(p);
   if (G.player && G.player.mesh) scene.remove(G.player.mesh); G.summons.forEach(s => scene.remove(s.mesh)); G.summons = [];

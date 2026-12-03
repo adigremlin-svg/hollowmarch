@@ -4,12 +4,10 @@
 // rift (whose fight is gone) at that act's town. Old saves without a spot use the zone's wayshrine or entrance.
 const RESUME = {
   pend: null,
+  // v84 (Adrian): always come back in the town of the act you were in, at its fire, never out on the map
   plan(p) {
     const id = p && p.zone, Z = id && ZONES[id]; if (!Z || id === 'town') return null;
-    if (id === 'rift' || id.startsWith('rift') || Z.mood === 'boss') { const h = homeOf(id); return h === 'town' ? null : { zone: h, entry: 'start' }; }
-    if (Z.safe) return { zone: id, entry: 'start' };
-    const lp = p.lastPos; if (lp && lp.z === id && isFinite(lp.x) && isFinite(lp.y)) return { zone: id, entry: 'xy', opt: { x: lp.x, z: lp.y } };
-    return { zone: id, entry: p.wps && p.wps.includes(id) ? 'waypoint' : 'start' };
+    const h = Z.safe ? id : homeOf(id); return !h || h === 'town' ? null : { zone: h, entry: 'start' };
   },
 };
 // remember the spot with every save (every 30 s, on each zone change and when the page is closed)
@@ -20,5 +18,7 @@ changeZone = wrap(changeZone, function (orig, id, entry, opt) {
   const r = RESUME.pend; if (r && id === 'town' && entry === 'start') { RESUME.pend = null; try { return orig(r.zone, r.entry, r.opt); } catch (e) { console.warn('resume', e); return orig(id, entry, opt); } }
   return orig(id, entry, opt);
 });
-try { if (typeof RO_EXACT !== 'undefined') Object.assign(RO_EXACT, { 'Welcome back. You are where you left off.': 'Bine ai revenit. Ești unde ai rămas.', 'Welcome back to Saltreach.': 'Bine ai revenit în Saltreach.', 'Welcome back to Stillhold.': 'Bine ai revenit în Stillhold.', 'Welcome back to Emberfall.': 'Bine ai revenit în Emberfall.' }); } catch (e) { }
+try { if (typeof RO_EXACT !== 'undefined') Object.assign(RO_EXACT, { 'Welcome back. You are where you left off.': 'Bine ai revenit. Ești unde ai rămas.', 'Welcome back to Saltreach.': 'Bine ai revenit în Saltreach.', 'Welcome back to Stillhold.': 'Bine ai revenit în Stillhold.', 'Welcome back to Emberfall.': 'Bine ai revenit în Emberfall.', 'Welcome back to Cinderwatch.': 'Bine ai revenit în Cinderwatch.' }); } catch (e) { }
+// v84: save every 10 seconds while playing (and still on every map change, when the app goes to the background or closes)
+{ let t10 = 0; simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); try { if (G.player && !inTitle && !G.player.dead && (t10 += dt) > 10) { t10 = 0; saveGame(); } } catch (e) { } return r; }); }
 window.__RES = RESUME;
