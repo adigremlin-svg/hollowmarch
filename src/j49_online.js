@@ -68,7 +68,7 @@ function onlineAuto() { const pref = onlinePref(); if (pref === '0') return fals
 
 // ---- my state ----
 function worldMe() { const p = G.player, an = netAnimOut(p.anim), W = p.equip.rh, S = p.equip.lh;
-  return { n: p.name, c: p.cls, lv: p.level, zn: G.zone ? G.zone.id : '', x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...an, lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, gr: (W ? W.base : '') + '|' + (S ? S.base : ''), pt: NET.host() && !NET.auto ? NET.code : '', zt: ONL.zt || 0 }; }
+  return { n: p.name, c: p.cls, lv: p.level, zn: G.zone ? G.zone.id : '', dk: (p.difficulty || 0) + '.' + (p.torment || 0), x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...an, lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, gr: (W ? W.base : '') + '|' + (S ? S.base : ''), pt: NET.host() && !NET.auto ? NET.code : '', zt: ONL.zt || 0 }; }
 
 // ---- hub ----
 function worldHubMsg(from, d) {
@@ -86,15 +86,15 @@ function worldHubTick(dt) {
   const me = { id: ONL.myId, ...worldMe(), fx: fxTake('w') }, all = [me, ...ONL.players.values()];
   const roster = ONL.rosT <= 0 ? worldRoster() : null; if (roster) ONL.rosT = 2;
   const au = worldKeepers(all);
-  for (const [id, P] of ONL.players) { const pos = shareZ(P.zn) ? all.filter(o => o.id !== id && o.zn === P.zn).map(worldPos) : []; ONL.tx.send(id, { t: 'w', p: pos, pl: roster || undefined, au: au[P.zn] && au[P.zn] !== '-' ? au[P.zn] : '' }); }
-  netAuth(au[me.zn] && au[me.zn] !== '-' ? au[me.zn] : '', ONL.myId);
+  for (const [id, P] of ONL.players) { const pos = shareZ(P.zn) ? all.filter(o => o.id !== id && o.zn === P.zn && (isTownZ(o.zn) || (o.dk || '') === (P.dk || ''))).map(worldPos) : []; const ak = P.zn + '#' + (P.dk || ''); ONL.tx.send(id, { t: 'w', p: pos, pl: roster || undefined, au: au[ak] && au[ak] !== '-' ? au[ak] : '' }); }
+  { const mk = me.zn + '#' + (me.dk || ''); netAuth(au[mk] && au[mk] !== '-' ? au[mk] : '', ONL.myId); }
   const _keep = [...ONL.players.values()].map(P => [P, P.fx]);
-  worldApplyPos(ONL.players.size ? [...ONL.players.values()].filter(o => G.zone && o.zn === G.zone.id && shareZ(o.zn)).map(worldPos) : []);
+  worldApplyPos(ONL.players.size ? [...ONL.players.values()].filter(o => G.zone && o.zn === G.zone.id && shareZ(o.zn) && (isTownZ(o.zn) || (o.dk || '') === (me.dk || ''))).map(worldPos) : []);
   for (const [P] of _keep) P.fx = null;
   if (roster) { ONL.roster = roster; worldRender(); worldBadge(); }
 }
 // one keeper per map with monsters: the hero who arrived first (ties by id). Maps with a single hero need none.
-function worldKeepers(all) { const by = {}; for (const o of all) { if (!o.zn || !shareZ(o.zn) || isTownZ(o.zn)) continue; (by[o.zn] = by[o.zn] || []).push(o); }
+function worldKeepers(all) { const by = {}; for (const o of all) { if (!o.zn || !shareZ(o.zn) || isTownZ(o.zn)) continue; const key = o.zn + '#' + (o.dk || ''); (by[key] = by[key] || []).push(o); }
   const au = {}; for (const zn in by) { const L = by[zn]; if (L.length < 2) { au[zn] = '-'; continue; } L.sort((a, b) => (a.zt || 0) - (b.zt || 0) || (a.id < b.id ? -1 : 1)); au[zn] = L[0].id; } return au; }
 function worldPos(o) { return { fx: o.fx && o.fx.length ? o.fx : undefined, i: o.id, n: o.n, c: o.c, lv: o.lv, x: o.x, z: o.z, r: o.r, a: o.a, k: o.k, sy: o.sy, sp: o.sp, lf: o.lf, lm: o.lm, d: o.d, gr: o.gr }; }
 
