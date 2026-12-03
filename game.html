@@ -5857,7 +5857,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v79';
+const HM_VERSION = 'v80';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -9017,9 +9017,10 @@ simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); try { LADDER.t
 gainXP = wrap(gainXP, function (orig, ...a) { const p = G.player, l0 = p && p.level; const r = orig(...a); try { if (p && p.level !== l0) LADDER.push(true); } catch (e) { } return r; });
 addEventListener('pagehide', () => { try { LADDER.stop(); } catch (e) { } });
 try { UI_ICONS['trophy'] = UI_ICONS['trophy'] || '<path fill="currentColor" d="M128 48h256v48h80v32c0 70-44 118-104 126-18 38-50 62-84 68v58h64v40H172v-40h64v-58c-34-6-66-30-84-68C92 246 48 198 48 128V96h80V48zm-40 88c4 40 26 68 56 78-10-24-16-50-16-78H88zm336 0h-40c0 28-6 54-16 78 30-10 52-38 56-78z"/>'; } catch (e) { }
-{ const tb = $('#topbar'), wb = $('#bWorld') || $('#bParty') || $('#bMap'); if (tb && !$('#bLadder')) { const b = document.createElement('button'); b.id = 'bLadder'; b.className = wb ? wb.className : 'tb'; b.textContent = 'Top'; b.title = 'Leaderboard'; b.onclick = e => { e.stopPropagation(); AudioSys.play('click'); LADDER.open ? LADDER.hide() : LADDER.show(); }; if (wb) wb.before(b); else tb.appendChild(b); } }
-{ const st = document.createElement('style'); st.textContent = `#bLadder::before{-webkit-mask-image:${typeof iconMask === 'function' ? iconMask('trophy') : 'none'};mask-image:${typeof iconMask === 'function' ? iconMask('trophy') : 'none'}}
-.ladder{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:55;width:min(460px,94vw);max-height:84vh;display:flex;flex-direction:column;background:linear-gradient(#241a12,#140e09);border:1px solid #7a5a30;border-radius:8px;box-shadow:0 10px 40px #000c;color:#e8dcc0;font:14px Georgia,serif;padding:10px 12px}
+// v80: the leaderboard opens from the Menu (no top bar button)
+{ const ms = $('#mSave'); if (ms && !$('#mLadder')) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'mLadder'; b.textContent = 'Leaderboard'; b.onclick = e => { e.stopPropagation(); AudioSys.play('click'); LADDER.show(); }; ms.after(b); } }
+{ const st = document.createElement('style'); st.textContent = `#mLadder::before{-webkit-mask-image:${typeof iconMask === 'function' ? iconMask('trophy') : 'none'};mask-image:${typeof iconMask === 'function' ? iconMask('trophy') : 'none'}}
+.ladder{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;width:min(460px,94vw);max-height:84vh;display:flex;flex-direction:column;background:linear-gradient(#241a12,#140e09);border:1px solid #7a5a30;border-radius:8px;box-shadow:0 10px 40px #000c;color:#e8dcc0;font:14px Georgia,serif;padding:10px 12px}
 .ladder .lhead{display:flex;align-items:center;justify-content:space-between}.ladder h2{margin:0;font-size:18px;color:var(--gold,#c9a463)}.ladder .x{position:static}
 .ladder .lsub{font-size:12px;color:#9a8a70;margin:4px 0 6px}.ladder .lwrap{overflow:auto;-webkit-overflow-scrolling:touch}
 .ltab{width:100%;border-collapse:collapse}.ltab td{padding:5px 4px;border-bottom:1px solid #2a2116;vertical-align:top}.ltab .lr{color:#9a8a70;width:22px}.ltab .ll{white-space:nowrap}.ltab .ld{text-align:right;white-space:nowrap;font-size:13px}.ltab .lc{font-size:11px;color:#9a8a70}.ltab tr.me td{background:rgba(201,164,99,.14)}
@@ -9037,8 +9038,8 @@ window.__LADDER = LADDER;
 try { if (typeof EARLY !== 'undefined') Object.assign(EARLY, { life: 0, dmg: 0, floorLife: 0, floorDmg: 0 }); } catch (e) { }
 const BAL2 = {
   lifePer: 0.035, dmgPer: 0.03, from: 10,
-  FLOOR: { normal: 0.03, champ: 0.045, unique: 0.06, boss: 0.08 },
-  ramp(lv) { return Math.max(0, Math.min(1, (lv - 8) / 10)); },
+  FLOOR: { normal: 0.035, champ: 0.05, unique: 0.07, boss: 0.09 },
+  ramp(lv) { if (G.zone && G.zone.id === 'rift') return 1; return Math.max(0, Math.min(1, (lv - 5) / 7)); },
   tier(m) { return m.boss ? 'boss' : m.unique || m.wb ? 'unique' : m.champ ? 'champ' : 'normal'; },
   diffK() { const p = G.player, d = (p && p.difficulty) || 0; return 1 + 0.25 * d + (d === 2 ? 0.05 * ((p && p.torment) || 0) : 0); },
 };
@@ -9060,6 +9061,23 @@ damagePlayer = wrap(damagePlayer, function (orig, pkt, src, ...a) {
   } catch (e) { }
   return orig(pkt, src, ...a);
 });
+// v80 rifts: foes are never below your level (plus half the tier), and each tier adds life and damage
+spawnMonster = wrap(spawnMonster, function (orig, z, kind, x, y, lvl, o, ...a) {
+  try { if (z && z.id === 'rift' && G.rift && G.player) { const t = G.rift.tier || 1; lvl = Math.max(lvl, G.player.level + Math.ceil(t / 2)); } } catch (e) { }
+  const m = orig(z, kind, x, y, lvl, o, ...a);
+  try { if (m && z && z.id === 'rift' && G.rift) { const t = G.rift.tier || 1, kl = 1 + 0.06 * t, kd = 1 + 0.08 * t; m.life = m.maxLife = Math.round(m.maxLife * kl); m.dmg = m.dmg.map(v => Math.round(v * kd)); m.ar = Math.round(m.ar * (1 + 0.04 * t)); } } catch (e) { }
+  return m;
+});
+// v80: a small rift bar in the top-left corner (tier, kills, time), out of the way of the fight
+UI.update = wrap(UI.update, function (orig, ...a) {
+  const r = orig.apply(this, a);
+  try { const rb = $('#riftbar'), R = G.rift; if (rb && !rb.hidden && R) { const k = R.need ? Math.min(1, R.kills / R.need) : 0, tr = s => LANGX.tr(s);
+      const st = R.done ? tr('Sealed') : R.guardian ? tr('Guardian!') : `${R.kills}/${R.need}`, tm = fmtTime(R.done ? R.secs : G.time - R.t0);
+      const h = `<b>T${R.tier}</b> ${st}<span class="rt">${tm}</span><div class="pb"><i style="width:${R.guardian || R.done ? 100 : k * 100}%"></i></div>`; if (rb._mini !== h || !rb.querySelector('.rt')) { rb._mini = h; rb.innerHTML = h; } rb.classList.add('mini'); } } catch (e) { }
+  return r;
+});
+{ const st = document.createElement('style'); st.textContent = `#riftbar.mini{left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));transform:none;padding:3px 8px;font:600 12px 'Alegreya Sans',sans-serif;min-width:120px;max-width:180px;text-align:left;border-radius:4px}#riftbar.mini .rt{float:right;color:#fff;margin-left:8px}#riftbar.mini .pb{height:3px;margin-top:3px}`; document.head.appendChild(st); }
+try { for (const [a, b] of [['Sealed', 'Sigilat'], ['Guardian!', 'Gardianul!']]) LANGX.map.set(a, b); } catch (e) { }
 window.__BAL2 = BAL2; BAL2.hit = (pkt, src) => damagePlayer(pkt, src);
 
 // ===================== ASSET LOADER (procedural-first, never blocks) =====================

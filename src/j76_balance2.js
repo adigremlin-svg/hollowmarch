@@ -9,8 +9,8 @@
 try { if (typeof EARLY !== 'undefined') Object.assign(EARLY, { life: 0, dmg: 0, floorLife: 0, floorDmg: 0 }); } catch (e) { }
 const BAL2 = {
   lifePer: 0.035, dmgPer: 0.03, from: 10,
-  FLOOR: { normal: 0.03, champ: 0.045, unique: 0.06, boss: 0.08 },
-  ramp(lv) { return Math.max(0, Math.min(1, (lv - 8) / 10)); },
+  FLOOR: { normal: 0.035, champ: 0.05, unique: 0.07, boss: 0.09 },
+  ramp(lv) { if (G.zone && G.zone.id === 'rift') return 1; return Math.max(0, Math.min(1, (lv - 5) / 7)); },
   tier(m) { return m.boss ? 'boss' : m.unique || m.wb ? 'unique' : m.champ ? 'champ' : 'normal'; },
   diffK() { const p = G.player, d = (p && p.difficulty) || 0; return 1 + 0.25 * d + (d === 2 ? 0.05 * ((p && p.torment) || 0) : 0); },
 };
@@ -32,4 +32,21 @@ damagePlayer = wrap(damagePlayer, function (orig, pkt, src, ...a) {
   } catch (e) { }
   return orig(pkt, src, ...a);
 });
+// v80 rifts: foes are never below your level (plus half the tier), and each tier adds life and damage
+spawnMonster = wrap(spawnMonster, function (orig, z, kind, x, y, lvl, o, ...a) {
+  try { if (z && z.id === 'rift' && G.rift && G.player) { const t = G.rift.tier || 1; lvl = Math.max(lvl, G.player.level + Math.ceil(t / 2)); } } catch (e) { }
+  const m = orig(z, kind, x, y, lvl, o, ...a);
+  try { if (m && z && z.id === 'rift' && G.rift) { const t = G.rift.tier || 1, kl = 1 + 0.06 * t, kd = 1 + 0.08 * t; m.life = m.maxLife = Math.round(m.maxLife * kl); m.dmg = m.dmg.map(v => Math.round(v * kd)); m.ar = Math.round(m.ar * (1 + 0.04 * t)); } } catch (e) { }
+  return m;
+});
+// v80: a small rift bar in the top-left corner (tier, kills, time), out of the way of the fight
+UI.update = wrap(UI.update, function (orig, ...a) {
+  const r = orig.apply(this, a);
+  try { const rb = $('#riftbar'), R = G.rift; if (rb && !rb.hidden && R) { const k = R.need ? Math.min(1, R.kills / R.need) : 0, tr = s => LANGX.tr(s);
+      const st = R.done ? tr('Sealed') : R.guardian ? tr('Guardian!') : `${R.kills}/${R.need}`, tm = fmtTime(R.done ? R.secs : G.time - R.t0);
+      const h = `<b>T${R.tier}</b> ${st}<span class="rt">${tm}</span><div class="pb"><i style="width:${R.guardian || R.done ? 100 : k * 100}%"></i></div>`; if (rb._mini !== h || !rb.querySelector('.rt')) { rb._mini = h; rb.innerHTML = h; } rb.classList.add('mini'); } } catch (e) { }
+  return r;
+});
+{ const st = document.createElement('style'); st.textContent = `#riftbar.mini{left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));transform:none;padding:3px 8px;font:600 12px 'Alegreya Sans',sans-serif;min-width:120px;max-width:180px;text-align:left;border-radius:4px}#riftbar.mini .rt{float:right;color:#fff;margin-left:8px}#riftbar.mini .pb{height:3px;margin-top:3px}`; document.head.appendChild(st); }
+try { for (const [a, b] of [['Sealed', 'Sigilat'], ['Guardian!', 'Gardianul!']]) LANGX.map.set(a, b); } catch (e) { }
 window.__BAL2 = BAL2; BAL2.hit = (pkt, src) => damagePlayer(pkt, src);
