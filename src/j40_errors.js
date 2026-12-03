@@ -2,7 +2,7 @@
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v80';
+const HM_VERSION = 'v81';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },

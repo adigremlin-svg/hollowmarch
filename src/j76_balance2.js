@@ -12,7 +12,7 @@ const BAL2 = {
   FLOOR: { normal: 0.035, champ: 0.05, unique: 0.07, boss: 0.09 },
   ramp(lv) { if (G.zone && G.zone.id === 'rift') return 1; return Math.max(0, Math.min(1, (lv - 5) / 7)); },
   tier(m) { return m.boss ? 'boss' : m.unique || m.wb ? 'unique' : m.champ ? 'champ' : 'normal'; },
-  diffK() { const p = G.player, d = (p && p.difficulty) || 0; return 1 + 0.25 * d + (d === 2 ? 0.05 * ((p && p.torment) || 0) : 0); },
+  diffK() { const p = G.player, d = (p && p.difficulty) || 0; return 1 + 0.25 * d + 0.05 * ((p && p.torment) || 0); },
 };
 monsterStats = wrap(monsterStats, function (orig, kind, lvl) {
   const s = orig(kind, lvl); try {
@@ -49,4 +49,14 @@ UI.update = wrap(UI.update, function (orig, ...a) {
 });
 { const st = document.createElement('style'); st.textContent = `#riftbar.mini{left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));transform:none;padding:3px 8px;font:600 12px 'Alegreya Sans',sans-serif;min-width:120px;max-width:180px;text-align:left;border-radius:4px}#riftbar.mini .rt{float:right;color:#fff;margin-left:8px}#riftbar.mini .pb{height:3px;margin-top:3px}`; document.head.appendChild(st); }
 try { for (const [a, b] of [['Sealed', 'Sigilat'], ['Guardian!', 'Gardianul!']]) LANGX.map.set(a, b); } catch (e) { }
+// v81: minions no longer soak every foe. Ranged foes, casters, champions, uniques and bosses go for the hero, and so does
+// about a third of the rest ("hunters"), as long as the hero is within 12 units. A golem still taunts what is next to it.
+pickTarget = wrap(pickTarget, function (orig, m) {
+  const r = orig(m); try { const p = G.player, t = r && r[0]; if (!t || t === p || p.dead || t.golem) return r;
+    if (m.hunter === undefined) m.hunter = Math.random() < 0.35; const pick = m.boss || m.unique || m.champ || m.wb || m.hunter || (m.D && m.D.ai && m.D.ai !== 'melee');
+    if (pick) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < 12) return [p, d]; } } catch (e) { } return r;
+});
+try { for (const [a, b] of [['From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +30% magic find and more unique drops.', 'De la nivelul 10, pe orice dificultate. Fiecare treaptă: +50% viață monștri, +18% damage monștri, +35% experiență, +30% magic find și mai multe unique.'], ['New foes will be far deadlier.', 'Monștrii noi vor fi mult mai periculoși.']]) LANGX.map.set(a, b); } catch (e) { }
 window.__BAL2 = BAL2; BAL2.hit = (pkt, src) => damagePlayer(pkt, src);
+try { if (window.__DATA) window.__DATA.BASES = BASES; } catch (e) { }
+BAL2.pick = m => pickTarget(m);

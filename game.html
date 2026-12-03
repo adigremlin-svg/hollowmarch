@@ -3699,7 +3699,7 @@ recalc = wrap(recalc, function (orig, p) {
   if (a.insight) { S.mf += 2 * a.insight; S.gf += 2 * a.insight; }
   if (a.celerity) { S.ias += a.celerity; S.fcr += a.celerity; }
   if (a.ward && S.res) for (const k in S.res) S.res[k] = Math.min(75, S.res[k] + a.ward);
-  const T = p.difficulty === 2 ? (p.torment || 0) : 0; if (T) { S.mf += 30 * T; S.gf += 20 * T; }
+  const T = (p.torment || 0); if (T) { S.mf += 30 * T; S.gf += 20 * T; }
   if (RES[p.cls]) { S.maxMana = 100 + 2 * (p.level - 1); S.manaRegen = p.cls === 'warden' ? 0 : 0.4; }
   p.lp = lpActive(p);
   p.life = Math.min(p.life, S.maxLife); p.mana = Math.min(p.mana, S.maxMana);
@@ -3754,7 +3754,7 @@ killMonster = wrap(killMonster, function (orig, m, src) {
   const tides = p.season && seasonTheme(p) === 'tides', k = tides ? 2 : 1;
   if (m.boss) { for (let i = 0; i < 3; i++) spawnGlobe(m.x, m.z); } else if (chance((m.unique ? 1 : m.champ ? 0.5 : 0.1) * k)) spawnGlobe(m.x, m.z);
   if (m.kind === 'hoardling') hoardlingLoot(m);
-  const T = p.difficulty === 2 ? (p.torment || 0) : 0; if (T && chance(0.004 * T * (m.champ || m.unique ? 4 : 1))) spawnLoot(genGear(m.lvl + 1, 300, 'unique'), m.x, m.z, 0, 1);
+  const T = (p.torment || 0); if (T && chance(0.004 * T * (m.champ || m.unique ? 4 : 1))) spawnLoot(genGear(m.lvl + 1, 300, 'unique'), m.x, m.z, 0, 1);
   if (p.cls === 'bonebinder' && Math.hypot(m.x - p.x, m.z - p.z) < 14) gainRes(p, 6);
   lpOnKill(m);
 });
@@ -3783,13 +3783,13 @@ damagePlayer = wrap(damagePlayer, function (orig, pkt, src) {
 
 // ---------- 8. torment ----------
 spawnMonster = wrap(spawnMonster, function (orig, z, kind, x, y, lvl, o = {}) {
-  const m = orig(z, kind, x, y, lvl, o); const p = G.player; const T = p && p.difficulty === 2 ? (p.torment || 0) : 0;
+  const m = orig(z, kind, x, y, lvl, o); const p = G.player; const T = p && (p.torment || 0);
   if (T && !o.ally) { m.life = m.maxLife = Math.round(m.maxLife * (1 + 0.5 * T)); m.dmg = m.dmg.map(v => Math.round(v * (1 + 0.18 * T))); m.xp = Math.round(m.xp * (1 + 0.35 * T)); }
   return m;
 });
-function tormentHTML(p) { if ((p.maxDiff || 0) < 2) return ''; const T = p.torment || 0;
-  return `<h2 style="margin-top:12px;font-size:15px">Torment</h2><div class="g" style="font-size:12px;color:var(--dim);margin-bottom:6px">Only on Blackfire. Each step: +50% monster life, +18% monster damage, +35% experience, +30% magic find and more unique drops.</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${Array.from({ length: 11 }, (_, i) => `<button class="btn${i === T ? ' on' : ''}" data-tor="${i}" style="padding:5px 0">${i ? 'T' + i : 'Off'}</button>`).join('')}</div>`; }
-UI.renderWay = wrap(UI.renderWay, function (orig) { orig.call(this); if (this.wayMode === 'rift') return; const el = $('#pWay'), p = G.player; if (!ZONES[G.zone.id].safe) return; el.insertAdjacentHTML('beforeend', tormentHTML(p)); el.querySelectorAll('[data-tor]').forEach(b => b.onclick = () => { p.torment = +b.dataset.tor; recalc(p); AudioSys.play('click'); toast(p.torment ? `Torment ${p.torment}. ${p.difficulty === 2 ? 'New foes will be far deadlier.' : 'It applies once you play on Blackfire.'}` : 'Torment off.', '#d2423a'); this.renderWay(); }); });
+function tormentHTML(p) { if ((p.level || 1) < 10 && (p.maxDiff || 0) < 2) return ''; const T = p.torment || 0;
+  return `<h2 style="margin-top:12px;font-size:15px">Torment</h2><div class="g" style="font-size:12px;color:var(--dim);margin-bottom:6px">From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +30% magic find and more unique drops.</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${Array.from({ length: 11 }, (_, i) => `<button class="btn${i === T ? ' on' : ''}" data-tor="${i}" style="padding:5px 0">${i ? 'T' + i : 'Off'}</button>`).join('')}</div>`; }
+UI.renderWay = wrap(UI.renderWay, function (orig) { orig.call(this); if (this.wayMode === 'rift') return; const el = $('#pWay'), p = G.player; if (!ZONES[G.zone.id].safe) return; el.insertAdjacentHTML('beforeend', tormentHTML(p)); el.querySelectorAll('[data-tor]').forEach(b => b.onclick = () => { p.torment = +b.dataset.tor; recalc(p); AudioSys.play('click'); toast(p.torment ? `Torment ${p.torment}. New foes will be far deadlier.` : 'Torment off.', '#d2423a'); this.renderWay(); }); });
 
 // ---------- 9. wandering rifts and rift keys ----------
 startRift = wrap(startRift, function (orig, tier, opt = {}) {
@@ -5857,7 +5857,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v80';
+const HM_VERSION = 'v81';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -9041,7 +9041,7 @@ const BAL2 = {
   FLOOR: { normal: 0.035, champ: 0.05, unique: 0.07, boss: 0.09 },
   ramp(lv) { if (G.zone && G.zone.id === 'rift') return 1; return Math.max(0, Math.min(1, (lv - 5) / 7)); },
   tier(m) { return m.boss ? 'boss' : m.unique || m.wb ? 'unique' : m.champ ? 'champ' : 'normal'; },
-  diffK() { const p = G.player, d = (p && p.difficulty) || 0; return 1 + 0.25 * d + (d === 2 ? 0.05 * ((p && p.torment) || 0) : 0); },
+  diffK() { const p = G.player, d = (p && p.difficulty) || 0; return 1 + 0.25 * d + 0.05 * ((p && p.torment) || 0); },
 };
 monsterStats = wrap(monsterStats, function (orig, kind, lvl) {
   const s = orig(kind, lvl); try {
@@ -9078,7 +9078,17 @@ UI.update = wrap(UI.update, function (orig, ...a) {
 });
 { const st = document.createElement('style'); st.textContent = `#riftbar.mini{left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));transform:none;padding:3px 8px;font:600 12px 'Alegreya Sans',sans-serif;min-width:120px;max-width:180px;text-align:left;border-radius:4px}#riftbar.mini .rt{float:right;color:#fff;margin-left:8px}#riftbar.mini .pb{height:3px;margin-top:3px}`; document.head.appendChild(st); }
 try { for (const [a, b] of [['Sealed', 'Sigilat'], ['Guardian!', 'Gardianul!']]) LANGX.map.set(a, b); } catch (e) { }
+// v81: minions no longer soak every foe. Ranged foes, casters, champions, uniques and bosses go for the hero, and so does
+// about a third of the rest ("hunters"), as long as the hero is within 12 units. A golem still taunts what is next to it.
+pickTarget = wrap(pickTarget, function (orig, m) {
+  const r = orig(m); try { const p = G.player, t = r && r[0]; if (!t || t === p || p.dead || t.golem) return r;
+    if (m.hunter === undefined) m.hunter = Math.random() < 0.35; const pick = m.boss || m.unique || m.champ || m.wb || m.hunter || (m.D && m.D.ai && m.D.ai !== 'melee');
+    if (pick) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < 12) return [p, d]; } } catch (e) { } return r;
+});
+try { for (const [a, b] of [['From level 10, on any difficulty. Each step: +50% monster life, +18% monster damage, +35% experience, +30% magic find and more unique drops.', 'De la nivelul 10, pe orice dificultate. Fiecare treaptă: +50% viață monștri, +18% damage monștri, +35% experiență, +30% magic find și mai multe unique.'], ['New foes will be far deadlier.', 'Monștrii noi vor fi mult mai periculoși.']]) LANGX.map.set(a, b); } catch (e) { }
 window.__BAL2 = BAL2; BAL2.hit = (pkt, src) => damagePlayer(pkt, src);
+try { if (window.__DATA) window.__DATA.BASES = BASES; } catch (e) { }
+BAL2.pick = m => pickTarget(m);
 
 // ===================== ASSET LOADER (procedural-first, never blocks) =====================
 const AssetLoader = {
