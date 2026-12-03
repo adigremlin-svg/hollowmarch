@@ -5857,7 +5857,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v81';
+const HM_VERSION = 'v82';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -9089,6 +9089,27 @@ try { for (const [a, b] of [['From level 10, on any difficulty. Each step: +50% 
 window.__BAL2 = BAL2; BAL2.hit = (pkt, src) => damagePlayer(pkt, src);
 try { if (window.__DATA) window.__DATA.BASES = BASES; } catch (e) { }
 BAL2.pick = m => pickTarget(m);
+// ===================== v82: class balance pass =====================
+// A sim (test115: every class with a typical build, rare gear in every slot, at levels 10/20/30) showed:
+// - the Warden's damage stayed flat (about 60 per second at level 30, casters 450-670), because weapon damage grows
+//   far slower than spell damage; it now gains extra damage with level (x1.15 at 10, x1.6 at 20, x2.35 at 30);
+// - the Emberwitch and Bonebinder had very little life (Emberwitch under 300 at level 30) and died in a second when a
+//   pack reached them; both now gain life per level and per Vitality like the Tidecaller.
+const CBAL = {
+  wardenK(L) { return 1 + 0.0015 * L * L; },
+  LIFE: { emberwitch: { life: 44, lifeLvl: 2, lifeVit: 3 }, bonebinder: { life: 48, lifeLvl: 2, lifeVit: 3 } },
+};
+for (const [c, v] of Object.entries(CBAL.LIFE)) if (CLASSES[c]) Object.assign(CLASSES[c], v);
+damageMonster = wrap(damageMonster, function (orig, m, pkt, src, ...a) {
+  try { const p = G.player; if (p && src === p && p.cls === 'warden' && pkt) { const k = CBAL.wardenK(p.level); pkt = { ...pkt }; for (const f of ['phys', 'fire', 'cold', 'light', 'magic']) if (pkt[f]) pkt[f] *= k; } } catch (e) { }
+  return orig(m, pkt, src, ...a);
+});
+// the Emberwitch has no minions to stand in front of her: she takes 20% less damage from monsters
+damagePlayer = wrap(damagePlayer, function (orig, pkt, src, ...a) {
+  try { const p = G.player; if (p && p.cls === 'emberwitch' && pkt && src && src.type === 'monster') { pkt = { ...pkt }; for (const f of ['phys', 'fire', 'cold', 'light', 'magic', 'pois']) if (pkt[f]) pkt[f] *= 0.8; } } catch (e) { }
+  return orig(pkt, src, ...a);
+});
+window.__CBAL = CBAL;
 
 // ===================== ASSET LOADER (procedural-first, never blocks) =====================
 const AssetLoader = {
