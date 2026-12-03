@@ -18,4 +18,15 @@ simStep = wrap(simStep, function (orig, dt) {
   return r;
 });
 document.addEventListener('visibilitychange', () => { try { if (document.hidden && NET.auto) netQuit(); } catch (e) { } });
+// v87: the same for a party you joined by hand (or a shared rift): if the host is silent for 6 s, you leave the party
+// and keep fighting on your own instead of facing frozen monsters
+simStep = wrap(simStep, function (orig, dt) {
+  const r = orig(dt);
+  try { if (!NET.auto && NET.guest() && NET.lastSnap && performance.now() - NET.lastSnap > 6000) { NET.lastSnap = 0; toast(LANGX.tr('The party leader is away. You play on alone.'), '#d2a040'); netQuit(); } } catch (e) { }
+  return r;
+});
+netJoin = wrap(netJoin, function (orig, ...a) { NET.lastSnap = performance.now() + 8000; return orig(...a); });
+// a map change (the host loading a new zone) gets extra time
+netGuestZone = wrap(netGuestZone, function (orig, ...a) { NET.lastSnap = performance.now() + 8000; return orig(...a); });
+try { LANGX.map.set('The party leader is away. You play on alone.', 'Liderul grupului lipsește. Joci mai departe singur.'); } catch (e) { }
 window.__NSTALE = NSTALE;

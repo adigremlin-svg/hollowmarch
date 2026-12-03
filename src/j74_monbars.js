@@ -22,10 +22,10 @@ const MBAR = {
     const fg = new THREE.Mesh(this.geo, m.unique || m.boss ? this.mats.uniq : m.champ ? this.mats.champ : this.mats.red); fg.scale.set(w, h, 1); fg.position.z = 0.002; fg.renderOrder = 998;
     g.add(bg, lag, fg); root.add(g); m.mbar = { g, fg, lag, w, k: 1, lk: 1 };
   },
-  touch(m) { if (!this.on || !m || m.dead || !m.mesh || m.puppet) return; m.engT = G.time; this.live.add(m); },
+  touch(m) { if (!this.on || !m || m.dead || !m.mesh) return; m.engT = G.time; this.live.add(m); },
   scanT: 0,
   // monsters that come for you (and bosses near you) show their bar even before the first blow
-  scan() { const p = G.player, z = G.zone; if (!p || !z || !this.on) return; for (const m of z.monsters) { if (m.dead || m.puppet) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if ((m.boss && d < 24) || ((m.state === 'chase' || m.state === 'attack' || m.state === 'cast') && d < 14)) this.touch(m); } },
+  scan() { const p = G.player, z = G.zone; if (!p || !z || !this.on) return; for (const m of z.monsters) { if (m.dead) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if ((m.boss && d < 24) || ((m.state === 'chase' || m.state === 'attack' || m.state === 'cast') && d < 14)) this.touch(m); } },
   tick(dt) {
     if ((this.scanT -= dt) <= 0) { this.scanT = 0.25; try { this.scan(); } catch (e) { } }
     if (!this.live.size) return; const cq = camera.quaternion;
