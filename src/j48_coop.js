@@ -117,7 +117,7 @@ function netHostTick(dt) {
   NET.sendT -= dt; if (NET.sendT > 0) return; NET.sendT = 0.1;
   const p = G.player, ms = G.zone.monsters;
   const me = { i: 'h', n: p.name, c: p.cls, lv: p.level, x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...netAnimOut(p.anim), lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0, gr: netMe().gr };
-  me.fx = fxTake('p'); const heroes = [me]; for (const P of NET.peers.values()) if (P.st) { heroes.push({ i: P.id, n: P.name, c: P.cls, lv: P.lvl, ...P.st, t: undefined, zk: undefined, fx: P.fxq && P.fxq.length ? P.fxq : undefined }); P.fxq = null; }
+  me.fx = fxTake('p'); const heroes = typeof SRV !== 'undefined' && SRV.on ? [] : [me]; for (const P of NET.peers.values()) if (P.st) { heroes.push({ i: P.id, n: P.name, c: P.cls, lv: P.lvl, ...P.st, t: undefined, zk: undefined, fx: P.fxq && P.fxq.length ? P.fxq : undefined }); P.fxq = null; }
   for (const [id, P] of NET.peers) {
     if (G.time - P.seen > 12) { netDropPeer(id, true); continue; }
     const px = P.proxy.x, pz = P.proxy.z, list = [], defs = [], gone = [];
