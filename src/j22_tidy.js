@@ -42,7 +42,7 @@ function goFull() {
     if (pr && pr.then) pr.then(lock).catch(() => { }); else lock(); } catch (e) { }
 }
 tryLandscape = function () { goFull(); };
-for (const ev of ['click', 'keydown']) addEventListener(ev, e => { if (!fsAuto || (e.key && e.key === 'Escape')) return; if (e.target && e.target.closest && e.target.closest('#gbar,[data-nofs]')) return; goFull(); }, { capture: true, passive: true });
+for (const ev of ['click', 'keydown']) addEventListener(ev, e => { if (!fsAuto || (e.key && e.key === 'Escape')) return; if (e.target && e.target.closest && e.target.closest('#gbar,[data-nofs],input,textarea,select,#pWorld,#pTrade')) return; goFull(); }, { capture: true, passive: true });
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (fsEl()) fsAuto = false; const c = $('#fsChk'); if (c) c.checked = !!fsEl() || FS_PREF; });
 boot = wrap(boot, async function (orig, data) { const r = await orig(data);
   try { const sec = [...document.querySelectorAll('#menu .msec')].find(s => s.querySelector('h3')?.textContent === 'Display');
