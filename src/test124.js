@@ -1,0 +1,23 @@
+const { chromium } = require('playwright');
+const path = require('path'); const DIR = __dirname;
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const W = +(process.env.W || 844), H = +(process.env.H || 390); const ctx = await b.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const pg = await ctx.newPage(); const errs = [];
+  pg.on('console', m => { if (m.text().startsWith('dbg')) console.log(m.text()); if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('GPU stall'))) errs.push(m.type() + ': ' + m.text()); });
+  pg.on('pageerror', e => errs.push('PAGEERROR: ' + e.message + '\n' + e.stack));
+  await ctx.route('**/*', async r => { const u = r.request().url();
+    if (u.includes('cdn.jsdelivr.net/npm/three@0.160.0/')) return r.fulfill({ path: path.join(DIR, 'package', u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });
+    if (u.startsWith('http://game.test/')) return r.fulfill({ path: path.join(DIR, 'index.html'), contentType: 'text/html' });
+    if (u.includes('fonts.g')) return r.fulfill({ body: '', contentType: 'text/css' }); return r.continue(); });
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await pg.evaluate(() => localStorage.clear());
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  const SK = { warden: 'attack', emberwitch: 'cinder', bonebinder: 'marrowlance', tidecaller: 'attack' };
+  await pg.evaluate(() => { document.querySelector('.card[data-c="emberwitch"]').click(); document.querySelector('#bBegin').click(); }); await pg.waitForTimeout(1200);
+  const r = await pg.evaluate(async () => { const G = __G, H = __H, p = G.player; p.tut = -1; H.changeZone('wild', 'from_town'); await new Promise(r => setTimeout(r, 300));
+    const m = __spawn(G.zone, 'saltwight', p.x + 1, p.z, 5); const out = {};
+    p.life = p.S.maxLife; out.before = p.life; __BAL2.hit({ phys: 10, melee: true }, m); out.plain = p.life;
+    p.ward = 30; __BAL2.hit({ phys: 10, melee: true }, m); out.numWard = p.life; out.ward = JSON.stringify(p.ward);
+    H.step(1); out.ward2 = JSON.stringify(p.ward); for (let i = 0; i < 4; i++) { H.step(0.5); __BAL2.hit({ phys: 10, melee: true }, m); } out.after = p.life; p.lp = new Set(['wardstone']); p.wardT = 0; p.life = p.S.maxLife * 0.3; const ws = []; for (let i = 0; i < 8; i++) { H.step(0.5); __BAL2.hit({ phys: 10, melee: true }, m); ws.push(Math.round(p.life)); } out.wardstone = ws.join(','); out.ward3 = JSON.stringify(p.ward); out.safe = __SAFE.fixed; return out; });
+  console.log(JSON.stringify(r)); await b.close(); })();

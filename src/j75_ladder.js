@@ -9,7 +9,7 @@ const LADDER = {
     const p = G.player; if (!this.ok() || !p || inTitle) return; const s = this.sig(p); const now = Date.now();
     if (!force && s === this.last && now - (this.at || 0) < 120000) return; this.last = s; this.at = now;
     const { fs, db } = GSIGN.fb, Z = G.zone && ZONES[G.zone.id];
-    const doc = { uid: GSIGN.user.uid, n: String(p.name || 'Wanderer').slice(0, 16), c: CLASSES[p.cls].name, l: p.level, pg: p.paragon || 0, xp: Math.round(p.xp || 0), dm: p.difficulty || 0, T: p.difficulty === 2 ? (p.torment || 0) : 0, hc: !!p.hardcore, z: Z ? String(Z.name).slice(0, 32) : '', at: now };
+    const doc = { uid: GSIGN.user.uid, n: String(p.name || 'Wanderer').slice(0, 16), c: CLASSES[p.cls].name, l: p.level, pg: p.paragon || 0, xp: Math.round(p.xp || 0), dm: p.difficulty || 0, T: p.torment || 0, hc: !!p.hardcore, z: Z ? String(Z.name).slice(0, 32) : '', at: now };
     try { await fs.setDoc(fs.doc(db, 'rifts', GBOARD.id(p)), doc, { merge: true }); this.err = null; } catch (e) { this.err = (e && e.code) || 'error'; console.warn('ladder', this.err); }
   },
   tick(dt) { if ((this.t -= dt) > 0) return; this.t = 20; this.push(false); },

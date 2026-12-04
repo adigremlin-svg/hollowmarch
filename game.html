@@ -5857,7 +5857,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v88';
+const HM_VERSION = 'v89';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -8980,7 +8980,7 @@ const LADDER = {
     const p = G.player; if (!this.ok() || !p || inTitle) return; const s = this.sig(p); const now = Date.now();
     if (!force && s === this.last && now - (this.at || 0) < 120000) return; this.last = s; this.at = now;
     const { fs, db } = GSIGN.fb, Z = G.zone && ZONES[G.zone.id];
-    const doc = { uid: GSIGN.user.uid, n: String(p.name || 'Wanderer').slice(0, 16), c: CLASSES[p.cls].name, l: p.level, pg: p.paragon || 0, xp: Math.round(p.xp || 0), dm: p.difficulty || 0, T: p.difficulty === 2 ? (p.torment || 0) : 0, hc: !!p.hardcore, z: Z ? String(Z.name).slice(0, 32) : '', at: now };
+    const doc = { uid: GSIGN.user.uid, n: String(p.name || 'Wanderer').slice(0, 16), c: CLASSES[p.cls].name, l: p.level, pg: p.paragon || 0, xp: Math.round(p.xp || 0), dm: p.difficulty || 0, T: p.torment || 0, hc: !!p.hardcore, z: Z ? String(Z.name).slice(0, 32) : '', at: now };
     try { await fs.setDoc(fs.doc(db, 'rifts', GBOARD.id(p)), doc, { merge: true }); this.err = null; } catch (e) { this.err = (e && e.code) || 'error'; console.warn('ladder', this.err); }
   },
   tick(dt) { if ((this.t -= dt) > 0) return; this.t = 20; this.push(false); },
@@ -9218,6 +9218,19 @@ simStep = wrap(simStep, function (orig, dt) {
   return orig(dt);
 });
 window.__SAFE = SAFE;
+// 5. v89: two kinds of ward shared one field. The Wardstone power stored a plain number, the bone and brine wards an object.
+// The object code read the number as a ward that never ends and turned every hit into NaN, so the hero stopped losing life.
+SAFE.normWard = function (p) { if (p && typeof p.ward === 'number') { p.ward = p.ward > 0 ? { hp: Math.round(p.ward), until: G.time + 30, col: 0xffe0a0 } : null; if (p.ward) p.wardMax = p.ward.hp; } };
+damagePlayer = wrap(damagePlayer, function (orig, pkt, src, ...a) {
+  const p = G.player; try { SAFE.normWard(p); if (pkt) { let bad = false; for (const k in pkt) if (typeof pkt[k] === 'number' && !fin(pkt[k])) bad = true; if (bad) { pkt = { ...pkt }; for (const k in pkt) if (typeof pkt[k] === 'number' && !fin(pkt[k])) pkt[k] = 0; SAFE.fixed++; } } } catch (e) { }
+  const l0 = p && p.life; const r = orig(pkt, src, ...a);
+  try { if (p && !fin(p.life)) { p.life = fin(l0) ? l0 : p.S.maxLife; SAFE.fixed++; } } catch (e) { }
+  return r;
+});
+simStep = wrap(simStep, function (orig, dt) {
+  const p = G.player; try { if (p) { SAFE.normWard(p); if (!fin(p.life)) { p.life = p.S.maxLife; SAFE.fixed++; } if (!fin(p.mana)) { p.mana = p.S.maxMana; SAFE.fixed++; } if (p.roll && !(p.roll.t > 0 && p.roll.t < 1)) p.roll = null; } } catch (e) { }
+  return orig(dt);
+});
 
 // ===================== ASSET LOADER (procedural-first, never blocks) =====================
 const AssetLoader = {

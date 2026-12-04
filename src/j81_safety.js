@@ -35,3 +35,16 @@ simStep = wrap(simStep, function (orig, dt) {
   return orig(dt);
 });
 window.__SAFE = SAFE;
+// 5. v89: two kinds of ward shared one field. The Wardstone power stored a plain number, the bone and brine wards an object.
+// The object code read the number as a ward that never ends and turned every hit into NaN, so the hero stopped losing life.
+SAFE.normWard = function (p) { if (p && typeof p.ward === 'number') { p.ward = p.ward > 0 ? { hp: Math.round(p.ward), until: G.time + 30, col: 0xffe0a0 } : null; if (p.ward) p.wardMax = p.ward.hp; } };
+damagePlayer = wrap(damagePlayer, function (orig, pkt, src, ...a) {
+  const p = G.player; try { SAFE.normWard(p); if (pkt) { let bad = false; for (const k in pkt) if (typeof pkt[k] === 'number' && !fin(pkt[k])) bad = true; if (bad) { pkt = { ...pkt }; for (const k in pkt) if (typeof pkt[k] === 'number' && !fin(pkt[k])) pkt[k] = 0; SAFE.fixed++; } } } catch (e) { }
+  const l0 = p && p.life; const r = orig(pkt, src, ...a);
+  try { if (p && !fin(p.life)) { p.life = fin(l0) ? l0 : p.S.maxLife; SAFE.fixed++; } } catch (e) { }
+  return r;
+});
+simStep = wrap(simStep, function (orig, dt) {
+  const p = G.player; try { if (p) { SAFE.normWard(p); if (!fin(p.life)) { p.life = p.S.maxLife; SAFE.fixed++; } if (!fin(p.mana)) { p.mana = p.S.maxMana; SAFE.fixed++; } if (p.roll && !(p.roll.t > 0 && p.roll.t < 1)) p.roll = null; } } catch (e) { }
+  return orig(dt);
+});
