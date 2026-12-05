@@ -52,15 +52,15 @@ function onlineStart() {
     role: (hub, id) => { ONL.hub = hub; ONL.myId = id; ONL.on = true; worldRender(); worldBadge(); },
     join: id => { /* their first 'me' message registers them */ },
     leave: id => worldDrop(id),
-    lost: () => { onlineStop(true); if (ONL.want) { clearTimeout(ONL.retryT); ONL.retryT = setTimeout(() => { if (ONL.want && G.player && !inTitle) onlineStart(); }, 1500 + Math.random() * 3000); } },
-    error: e => { console.warn('online', e && e.type); onlineStop(true); if (ONL.want) { clearTimeout(ONL.retryT); ONL.retryT = setTimeout(() => { if (ONL.want && G.player && !inTitle) onlineStart(); }, 20000); } },
+    lost: () => { onlineStop(true); if (ONL.want) { clearTimeout(ONL.retryT); ONL.retryT = setTimeout(() => { if (ONL.want && G.player && !inTitle) onlineStart(); }, typeof SRV !== 'undefined' && SRV.on ? 300 + Math.random() * 500 : 1500 + Math.random() * 3000); } },
+    error: e => { console.warn('online', e && e.type); onlineStop(true); if (ONL.want) { clearTimeout(ONL.retryT); ONL.retryT = setTimeout(() => { if (ONL.want && G.player && !inTitle) onlineStart(); }, typeof SRV !== 'undefined' && SRV.on ? 3000 : 20000); } },
     msg: (from, d) => ONL.hub ? worldHubMsg(from, d) : worldClientMsg(d),
   });
 }
 function onlineStop(keepWant) {
   if (!keepWant) { ONL.want = false; clearTimeout(ONL.retryT); if (NET.auto) netQuit(); }
   if (ONL.trade) tradeCancel('Connection lost.', true);
-  try { ONL.tx && ONL.tx.close(); } catch (e) { } ONL.tx = null; ONL.on = false; ONL.hub = false;
+  try { ONL.tx && ONL.tx.close(); } catch (e) { } ONL.tx = null; ONL.on = false; ONL.hub = false; ONL.server = false;
   for (const g of ONL.ghosts.values()) netGhostRemove(g); ONL.ghosts.clear(); ONL.players.clear(); worldRender(); worldBadge();
 }
 function onlinePref() { try { return localStorage.getItem('hollowmarch_online'); } catch (e) { return null; } }
@@ -72,35 +72,39 @@ function worldMe() { const p = G.player, an = netAnimOut(p.anim), W = p.equip.rh
 
 // ---- hub ----
 function worldHubMsg(from, d) {
+  if (d.t === 'me' && d.sv === 'world' && !(typeof SRV !== 'undefined' && SRV.mode === 'world')) { ONL.players.set(from, { id: from, sv: 'world', n: 'World', seen: Date.now() }); worldYield(); return; }
   if (d.t === 'me') { const P = ONL.players.get(from) || {}; const fresh = !ONL.players.has(from); const fx = d.fx; delete d.fx; Object.assign(P, d, { id: from, seen: Date.now() }); if (fx && fx.length) P.fx = (P.fx || []).concat(fx).slice(-120); delete P.t; P.n = String(P.n || 'Hero').slice(0, 16); ONL.players.set(from, P); if (fresh) { worldSys(`${P.n} is online.`); worldRender(); worldBadge(); } return; }
   if (d.t === 'chat') { const P = ONL.players.get(from); if (!P) return; const m = String(d.m || '').slice(0, 160); if (!m.trim()) return; const msg = { t: 'chat', i: from, f: P.n, m }; worldBroadcast(msg); worldChatIn(msg); return; }
   if (d.t === 'to') { const P = ONL.players.get(from); if (!P) return; if (d.i === ONL.myId) worldDirect(from, P.n, d.d); else ONL.tx.send(d.i, { t: 'from', i: from, n: P.n, d: d.d }); return; }
   if (d.t === 'bye') { worldDrop(from); return; }
 }
+// v88: the dedicated server takes over as the hub; players reconnect to it a few seconds later
+function worldYield() { console.info('handing the world to the server'); onlineStop(true); ONL.wasServer = true; clearTimeout(ONL.retryT); ONL.retryT = setTimeout(() => { if (ONL.want && G.player && !inTitle) onlineStart(); }, 5000 + Math.random() * 3000); }
+const srvOn = () => typeof SRV !== 'undefined' && SRV.on;
 function worldDrop(id) { const P = ONL.players.get(id); if (!P) return; ONL.players.delete(id); const g = ONL.ghosts.get(id); if (g) { netGhostRemove(g); ONL.ghosts.delete(id); } if (ONL.trade && ONL.trade.peer === id) tradeCancel(`${P.n} went offline.`, true); worldSys(`${P.n} went offline.`); worldRender(); worldBadge(); }
 function worldBroadcast(msg) { for (const id of ONL.players.keys()) ONL.tx.send(id, msg); }
-function worldRoster() { const me = worldMe(); const list = [[ONL.myId, me.n, me.c, me.lv, me.zn, me.pt]]; for (const [id, P] of ONL.players) list.push([id, P.n, P.c, P.lv, P.zn, P.pt || '']); return list; }
+function worldRoster() { const me = worldMe(); const list = srvOn() ? [] : [[ONL.myId, me.n, me.c, me.lv, me.zn, me.pt]]; for (const [id, P] of ONL.players) if (!P.sv) list.push([id, P.n, P.c, P.lv, P.zn, P.pt || '']); return list; }
 function worldHubTick(dt) {
   const now = Date.now(); for (const [id, P] of ONL.players) if (now - P.seen > 15000) worldDrop(id);
   ONL.sendT -= dt; if (ONL.sendT > 0) return; ONL.sendT = 0.2; ONL.rosT -= 0.2;
-  const me = { id: ONL.myId, ...worldMe(), fx: fxTake('w') }, all = [me, ...ONL.players.values()];
+  const me = { id: ONL.myId, ...worldMe(), fx: fxTake('w') }, all = srvOn() && SRV.mode === 'world' ? [...ONL.players.values()] : [me, ...ONL.players.values()];
   const roster = ONL.rosT <= 0 ? worldRoster() : null; if (roster) ONL.rosT = 2;
   const au = worldKeepers(all);
-  for (const [id, P] of ONL.players) { const pos = shareZ(P.zn) ? all.filter(o => o.id !== id && o.zn === P.zn && (isTownZ(o.zn) || (o.dk || '') === (P.dk || ''))).map(worldPos) : []; const ak = P.zn + '#' + (P.dk || ''); ONL.tx.send(id, { t: 'w', p: pos, pl: roster || undefined, au: au[ak] && au[ak] !== '-' ? au[ak] : '' }); }
+  for (const [id, P] of ONL.players) { const pos = shareZ(P.zn) ? all.filter(o => o.id !== id && !o.sv && o.zn === P.zn && (isTownZ(o.zn) || (o.dk || '') === (P.dk || ''))).map(worldPos) : []; const ak = P.zn + '#' + (P.dk || ''); ONL.tx.send(id, { t: 'w', sv: srvOn() ? 1 : undefined, p: pos, pl: roster || undefined, au: au[ak] && au[ak] !== '-' ? au[ak] : '' }); }
   { const mk = me.zn + '#' + (me.dk || ''); netAuth(au[mk] && au[mk] !== '-' ? au[mk] : '', ONL.myId); }
   const _keep = [...ONL.players.values()].map(P => [P, P.fx]);
-  worldApplyPos(ONL.players.size ? [...ONL.players.values()].filter(o => G.zone && o.zn === G.zone.id && shareZ(o.zn) && (isTownZ(o.zn) || (o.dk || '') === (me.dk || ''))).map(worldPos) : []);
+  worldApplyPos(ONL.players.size ? [...ONL.players.values()].filter(o => !o.sv && G.zone && o.zn === G.zone.id && shareZ(o.zn) && (isTownZ(o.zn) || (o.dk || '') === (me.dk || ''))).map(worldPos) : []);
   for (const [P] of _keep) P.fx = null;
   if (roster) { ONL.roster = roster; worldRender(); worldBadge(); }
 }
 // one keeper per map with monsters: the hero who arrived first (ties by id). Maps with a single hero need none.
 function worldKeepers(all) { const by = {}; for (const o of all) { if (!o.zn || !shareZ(o.zn) || isTownZ(o.zn)) continue; const key = o.zn + '#' + (o.dk || ''); (by[key] = by[key] || []).push(o); }
-  const au = {}; for (const zn in by) { const L = by[zn]; if (L.length < 2) { au[zn] = '-'; continue; } L.sort((a, b) => (a.zt || 0) - (b.zt || 0) || (a.id < b.id ? -1 : 1)); au[zn] = L[0].id; } return au; }
+  const au = {}; for (const zn in by) { const L = by[zn]; if (L.length < 2 || L.every(o => o.sv)) { au[zn] = '-'; continue; } L.sort((a, b) => (b.sv === 'keep') - (a.sv === 'keep') || (a.zt || 0) - (b.zt || 0) || (a.id < b.id ? -1 : 1)); au[zn] = L[0].id; } return au; }
 function worldPos(o) { return { fx: o.fx && o.fx.length ? o.fx : undefined, i: o.id, n: o.n, c: o.c, lv: o.lv, x: o.x, z: o.z, r: o.r, a: o.a, k: o.k, sy: o.sy, sp: o.sp, lf: o.lf, lm: o.lm, d: o.d, gr: o.gr }; }
 
 // ---- client ----
 function worldClientMsg(d) {
-  if (d.t === 'w') { worldApplyPos(d.p || []); try { netAuth(d.au || '', ONL.myId); } catch (e) { console.warn('keeper', e); } if (d.pl) { const had = new Set((ONL.roster || []).map(r => r[0])); ONL.roster = d.pl; if (ONL.rosterSeen) for (const r of d.pl) if (!had.has(r[0]) && r[0] !== ONL.myId) worldSys(`${r[1]} is online.`); ONL.rosterSeen = true; worldRender(); worldBadge(); } return; }
+  if (d.t === 'w') { if (!!d.sv !== !!ONL.server) { ONL.server = !!d.sv; worldRender(); } worldApplyPos(d.p || []); try { netAuth(d.au || '', ONL.myId); } catch (e) { console.warn('keeper', e); } if (d.pl) { const had = new Set((ONL.roster || []).map(r => r[0])); ONL.roster = d.pl; if (ONL.rosterSeen) for (const r of d.pl) if (!had.has(r[0]) && r[0] !== ONL.myId) worldSys(`${r[1]} is online.`); ONL.rosterSeen = true; worldRender(); worldBadge(); } return; }
   if (d.t === 'chat') { worldChatIn(d); return; }
   if (d.t === 'from') { worldDirect(d.i, d.n, d.d); return; }
 }
@@ -193,7 +197,7 @@ function worldRender() {
   const el = $('#pWorld'); if (!el || el.hidden) return; ONL.unread = 0; worldBadge();
   const rows = (ONL.roster || []).filter(r => r[0] !== ONL.myId).map(([id, n, c, lv, zn, pt]) => `<div class="wrow"><div><b>${esc(n)}</b> <span>${esc(CLASSES[c] ? CLASSES[c].name : '')} · ${lv} · ${esc(ZONES[zn] ? ZONES[zn].name : '')}${pt ? ' · ' + LANGX.tr('in a party') : ''}</span></div><div class="wact"><button class="btn" data-tr="${esc(id)}" data-n="${esc(n)}">${LANGX.tr('Trade')}</button></div></div>`);
   el.innerHTML = `<button class="x" data-close>×</button><h2>${LANGX.tr('Online')}</h2>
-   <div class="wstat">${ONL.on ? `${LANGX.tr('Players online')}: <b>${(ONL.roster || []).length || 1}</b>` : LANGX.tr(ONL.want ? 'Connecting…' : 'You are offline.')}</div>
+   <div class="wstat">${ONL.on ? `${LANGX.tr('Players online')}: <b>${(ONL.roster || []).length || 1}</b>${ONL.server ? ` · <span style="color:#8fd18f">${LANGX.tr('Server online')}</span>` : ''}` : LANGX.tr(ONL.want ? 'Connecting…' : 'You are offline.')}</div>
    ${ONL.on ? `<div class="wlist">${rows.join('') || `<div class="wempty">${LANGX.tr('No one else is online right now.')}</div>`}</div>
    <div class="wchat" id="wChat"></div><div class="win"><input id="wMsg" maxlength="160" placeholder="${LANGX.tr('Say something…')}" autocomplete="off"><button class="btn" id="bWSend">${LANGX.tr('Send')}</button></div>` : ''}
    <div class="wbtns"><button class="btn" id="bWOn">${LANGX.tr(ONL.want ? 'Go offline' : 'Go online')}</button></div>

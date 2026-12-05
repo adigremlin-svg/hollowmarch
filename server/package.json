@@ -1,0 +1,8 @@
+{
+  "name": "hollowmarch-server",
+  "private": true,
+  "description": "Dedicated Hollowmarch server: runs the game headless as the online world relay and as the keeper of every map with players.",
+  "main": "hollowmarch-server.js",
+  "scripts": { "start": "node hollowmarch-server.js" },
+  "dependencies": { "playwright": "1.48.2" }
+}
