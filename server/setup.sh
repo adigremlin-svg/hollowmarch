@@ -7,19 +7,28 @@
 set -euo pipefail
 REPO_URL=https://github.com/adigremlin-svg/hollowmarch.git
 DIR="$HOME/hollowmarch"
+# a fresh machine runs its own apt updates for a few minutes after boot: wait for them instead of failing
+apt_wait() { local n=0; while pgrep -x apt-get >/dev/null || pgrep -x apt >/dev/null || pgrep -x dpkg >/dev/null || pgrep -f '/usr/bin/unattended-upgrade$' >/dev/null; do
+  [ $n -eq 0 ] && echo "   waiting for the machine's own updates to finish (can take a few minutes)…"; n=$((n+1)); [ $n -gt 180 ] && break; sleep 5; done; }
+APT="sudo apt-get -o DPkg::Lock::Timeout=900"
 echo "== packages"
-sudo apt-get update -y
-sudo apt-get install -y git curl ca-certificates
+apt_wait
+$APT update -y
+apt_wait
+$APT install -y git curl ca-certificates
 # small machines: keep the swap from being used for page cache first
 echo 'vm.swappiness=60' | sudo tee /etc/sysctl.d/90-hollowmarch.conf >/dev/null
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
+  apt_wait
   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-  sudo apt-get install -y nodejs
+  apt_wait
+  $APT install -y nodejs
 fi
 echo "== game repository"
 if [ -d "$DIR/.git" ]; then git -C "$DIR" pull -q --ff-only; else git clone -q "$REPO_URL" "$DIR"; fi
 cd "$DIR/server"
 npm install --omit=dev --no-audit --no-fund
+apt_wait
 sudo npx playwright install-deps chromium
 npx playwright install chromium
 MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
