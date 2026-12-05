@@ -40,10 +40,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const scale = k2.life.filter(([ml, b]) => b > 0);
   check('monster life counts only the players', scale.length && scale.every(([ml, b]) => Math.abs(ml - b * 1.75) <= 1), JSON.stringify(scale));
   // A hits a monster and it loses life on the server
-  const hit = await A.evaluate(async () => { const N = __NET.NET, p = __G.player; const m = [...N.puppets.values()].find(o => !o.dead); if (!m) return 'none'; p.x = m.x + 1; p.z = m.z; __NET.dmg(m, { phys: 50 }); return m.nid; });
+  const hit = await A.evaluate(async () => { const N = __NET.NET, p = __G.player; const m = [...N.puppets.values()].find(o => !o.dead); if (!m) return 'none'; p.x = m.x + 1; p.z = m.z; const r = __NET.dmg(m, { phys: 50 }); window.__hitdbg = [r, m.puppet, m.immune, m.life, m.maxLife, N.zk, N.role]; return m.nid; });
   await wait(3000);
-  const after = await K.evaluate(n => { const m = __G.zone.monsters.find(o => o.nid === n); return m ? [m.life, m.maxLife, m.state] : null; }, hit);
-  check('a player hit lands on the server', after && after[0] < after[1], JSON.stringify([hit, after]));
+  const after = await K.evaluate(n => { const L = __G.zone.monsters.filter(o => o.nid === n); const m = L[0]; return m ? [m.life, m.maxLife, m.state, L.length, L.map(o => [o.life, o.dead, o.kind])] : null; }, hit);
+  check('a player hit lands on the server', after && after[0] < after[1], JSON.stringify([hit, after, await A.evaluate(() => window.__hitdbg)]));
   const roster = await B.evaluate(() => __SRV.info().roster);
   check('player list shows only players', roster.includes('Ana') && roster.includes('Bogdan') && !roster.includes('World') && !roster.includes('Keeper'), JSON.stringify(roster));
   check('no page errors', errs.length === 0, errs.slice(0, 4).join(' | '));
