@@ -25,7 +25,7 @@ function srvBegin() {
     const [d, T] = SRV.dk.split('.').map(v => +v || 0); p.difficulty = d; p.maxDiff = Math.max(d, 2); p.torment = T;
     ensureStash(p); beginGame(p);
     G.summons.forEach(s => scene.remove(s.mesh)); G.summons = [];
-    if (SRV.mode === 'keep' && ZONES[SRV.z] && SRV.z !== 'rift') changeZone(SRV.z, 'start');
+    if (SRV.mode === 'keep' && ZONES[SRV.z] && SRV.z !== 'rift') { changeZone(SRV.z, 'start'); SRV.fresh = true; }
     p.dead = true; SRV.ready = true; console.info('[srv] ready', SRV.mode, G.zone && G.zone.id, SRV.dk);
   } catch (e) { SRV.err = String(e && e.stack || e); console.error('[srv] begin', e); }
   let last = performance.now();
@@ -33,7 +33,20 @@ function srvBegin() {
     if (!G.player || !G.zone || inTitle) return; G.player.dead = true; G.paused = false;
     try { for (let t = dt; t > 1e-4; t -= 0.05) simStep(Math.min(0.05, t)); } catch (e) { console.warn('[srv] tick', e); } }, Math.round(1000 / SRV.hz));
 }
+// v98: a warm keeper switches maps in place (no page load): the server program keeps a keeper open in town and points it
+// at a map as soon as a player enters it. z = '' sends it back to town, idle.
+function srvRetarget(z, dk) {
+  try {
+    if (NET.on()) netQuit(); const p = G.player; if (!p) return false;
+    SRV.z = z && ZONES[z] && z !== 'rift' ? z : ''; SRV.dk = dk || '0.0';
+    const [d, T] = SRV.dk.split('.').map(v => +v || 0); p.difficulty = d; p.maxDiff = Math.max(d, 2); p.torment = T;
+    for (const k in G.zones) { const Z = G.zones[k]; if (Z && Z.group) scene.remove(Z.group); } G.zones = {}; G.zone = null;
+    changeZone(SRV.z || 'town', 'start'); p.dead = true;
+    SRV.fresh = !!SRV.z; clearTimeout(SRV.freshT); SRV.freshT = 0; ONL.zt = 1; ONL.sendT = 0;
+    console.info('[srv] now keeping', SRV.z || '(idle)', SRV.dk); return true;
+  } catch (e) { SRV.err = String(e && e.stack || e); console.error('[srv] retarget', e); return false; }
+}
 // status for the server program
-window.__SRV = { SRV, fake(id, o) { if (SRV.on) ONL.players.set(id, { ...o, id, seen: Date.now() }); }, info() { const humans = [...ONL.players.values()].filter(P => !P.sv);
+window.__SRV = { SRV, retarget: srvRetarget, fake(id, o) { if (SRV.on) ONL.players.set(id, { ...o, id, seen: Date.now() }); }, info() { const humans = [...ONL.players.values()].filter(P => !P.sv);
   return { mode: SRV.mode, ready: SRV.ready, err: SRV.err, online: ONL.on, hub: ONL.hub, zone: G.zone ? G.zone.id : '', keeper: NET.host() && !!NET.auto, guests: NET.peers.size,
     players: humans.map(P => ({ n: P.n, zn: P.zn, dk: P.dk || '0.0' })), roster: (ONL.roster || []).map(r => r[1]), maps: [...new Set(humans.filter(P => P.zn && shareZ(P.zn) && !isTownZ(P.zn)).map(P => P.zn + '#' + (P.dk || '0.0')))], bots: [...ONL.players.values()].filter(P => P.sv === 'keep').map(P => P.zn + '#' + (P.dk || '0.0')) }; } };

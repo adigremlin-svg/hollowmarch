@@ -27,7 +27,9 @@ const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swif
 
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19).replace('T', ' '), ...a);
 let browser = null, ctx = null, world = null, worldFails = 0, version = '', stopping = false, needRestart = '';
-const keepers = new Map(); // key 'zone#d.T' -> { page, idleSince, fails, ready }
+// v98: map keepers are a pool of warm pages opened at start. A free keeper is pointed at a map the moment a player
+// enters it (a few seconds, no page load), and goes back to town when the map is empty.
+const pool = []; // { page, key: 'zone#d.T' or '', idleSince, fails, busy, guests, keeper }
 
 async function openPage(query, tag) {
   const page = await ctx.newPage();
@@ -49,10 +51,28 @@ async function startAll() {
   if (process.env.HM_NETLOCAL) await ctx.addInitScript(() => { try { localStorage.setItem('hollowmarch_netlocal', '1'); } catch (e) { } });
   world = await openPage('srv=world', 'world'); worldFails = 0;
   log('world relay started');
+  for (let i = 0; i < Math.min(MAX_MAPS, 2); i++) await openKeeper(i);
+}
+async function openKeeper(i) {
+  const K = pool[i] = { page: null, key: '', idleSince: 0, fails: 0, busy: true, guests: 0, keeper: false };
+  try { K.page = await openPage('srv=keep', 'keeper ' + (i + 1)); log('keeper', i + 1, 'ready in town'); }
+  catch (e) { log('could not open keeper', i + 1, e.message); }
+  K.busy = false;
+}
+// point a keeper at a map (or back to town with key ''); older game builds without retarget reload the page instead
+async function aimKeeper(K, key) {
+  K.busy = true; const [z, dk] = key ? key.split('#') : ['', '0.0']; const t0 = Date.now();
+  try {
+    const ok = await K.page.evaluate(([z, dk]) => window.__SRV && window.__SRV.retarget ? window.__SRV.retarget(z, dk) : null, [z, dk]);
+    if (ok === null) await K.page.goto(GAME_URL + (GAME_URL.includes('?') ? '&' : '?') + `srv=keep&z=${encodeURIComponent(z)}&dk=${encodeURIComponent(dk)}&hz=${HZ}&t=${Date.now()}`, { timeout: 300000 });
+    else if (!ok) throw new Error('retarget failed');
+    K.key = key; K.idleSince = 0; K.fails = 0; log(key ? `keeping map ${key} (${Date.now() - t0} ms)` : 'keeper back in town');
+  } catch (e) { log('could not aim keeper at', key || 'town', e.message); K.key = ''; K.fails = 5; }
+  K.busy = false;
 }
 async function stopAll() {
-  for (const K of keepers.values()) try { await K.page.close(); } catch (e) { }
-  keepers.clear(); world = null;
+  for (const K of pool) try { K.page && await K.page.close(); } catch (e) { }
+  pool.length = 0; world = null;
   try { browser && await browser.close(); } catch (e) { }
   browser = null; ctx = null;
 }
@@ -67,26 +87,24 @@ async function tick() {
   if (!wi) { if (++worldFails >= 5) await restartAll('world page not answering'); return; }
   worldFails = 0;
   const want = new Set(wi.maps || []), now = Date.now();
+  for (const K of pool) if (K.key && !want.has(K.key)) { if (!K.idleSince) K.idleSince = now; } else if (K.key) K.idleSince = 0;
   for (const key of want) {
-    if (keepers.has(key)) { keepers.get(key).idleSince = 0; continue; }
-    if (keepers.size >= MAX_MAPS) { // make room by closing a map nobody is on any more
-      const idle = [...keepers].find(([k, K]) => K.page && !want.has(k));
-      if (idle) { keepers.delete(idle[0]); try { await idle[1].page.close(); } catch (e) { } log('closed empty map for', key, idle[0]); }
-      else { log('map limit reached, not keeping', key); continue; } }
-    const [z, dk] = key.split('#');
-    const K = { page: null, idleSince: 0, fails: 0 }; keepers.set(key, K);
-    openPage(`srv=keep&z=${encodeURIComponent(z)}&dk=${encodeURIComponent(dk)}`, 'map ' + key)
-      .then(p => { K.page = p; log('keeping map', key); })
-      .catch(e => { log('could not open map', key, e.message); keepers.delete(key); });
+    if (pool.some(K => K.key === key)) continue;
+    // a free keeper, else one whose map is empty now (the longest empty first)
+    let K = pool.find(K => K.page && !K.busy && !K.key) || pool.filter(K => K.page && !K.busy && K.key && K.idleSince).sort((a, b) => a.idleSince - b.idleSince)[0];
+    if (!K && pool.length < MAX_MAPS) { await openKeeper(pool.length); K = pool[pool.length - 1]; if (!K.page) K = null; }
+    if (!K) { log('all keepers busy, not keeping', key); continue; }
+    await aimKeeper(K, key);
   }
-  for (const [key, K] of keepers) {
-    if (!K.page) continue;
-    if (!want.has(key)) { if (!K.idleSince) K.idleSince = now; if (now - K.idleSince > IDLE_MS) { keepers.delete(key); try { await K.page.close(); } catch (e) { } log('closed empty map', key); continue; } }
+  for (let i = 0; i < pool.length; i++) { const K = pool[i]; if (K.busy) continue;
+    if (!K.page || K.fails >= 5) { log('keeper', i + 1, 'not answering, reopening'); try { K.page && await K.page.close(); } catch (e) { } openKeeper(i); continue; }
+    if (K.key && K.idleSince && now - K.idleSince > IDLE_MS) await aimKeeper(K, '');
     let ki = null; try { ki = await info(K.page); } catch (e) { }
-    if (!ki) { if (++K.fails >= 5) { keepers.delete(key); try { await K.page.close(); } catch (e) { } log('map stopped answering, closed', key); } continue; }
+    if (!ki) { K.fails++; continue; }
     K.fails = 0; K.guests = ki.guests; K.keeper = ki.keeper;
   }
-  const status = { at: new Date().toISOString(), version, hub: wi.hub, online: wi.online, players: wi.players, maps: [...keepers].map(([k, K]) => ({ map: k, keeper: !!K.keeper, guests: K.guests || 0, idle: !!K.idleSince })) };
+  const status = { at: new Date().toISOString(), version, hub: wi.hub, online: wi.online, players: wi.players,
+    maps: pool.filter(K => K.key).map(K => ({ map: K.key, keeper: !!K.keeper, guests: K.guests || 0, idle: !!K.idleSince })), keepers: pool.length, freeKeepers: pool.filter(K => K.page && !K.key).length };
   try { fs.writeFileSync(STATUS_FILE, JSON.stringify(status, null, 1)); } catch (e) { }
 }
 

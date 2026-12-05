@@ -28,21 +28,27 @@ function worldTransport(ev) {
       if (m.bye) { if (hub) ev.leave(m.f); else ev.lost(); return; }
       ev.msg(hub ? m.f : 'hub', m.d); };
     bc.postMessage({ ping: 1, f: me }); setTimeout(() => { if (!decided && !closed) { decided = true; hub = true; ev.role(true, me); } }, 350);
-    return { send(to, d) { if (closed) return; bc.postMessage({ f: me, t: hub ? to : hubId, d }); }, close() { if (closed) return; closed = true; if (hub) for (const id of ONL.players.keys()) bc.postMessage({ f: me, t: id, bye: 1 }); else if (hubId) bc.postMessage({ f: me, t: hubId, bye: 1 }); bc.close(); } };
+    // v98 direct player-to-player links (test stand-in for PeerJS data channels)
+    const bd = new BroadcastChannel('hmdirect'), dl = new Map();
+    const mk = id => { const h = {}; const c = { peer: id, open: true, on(e, fn) { (h[e] = h[e] || []).push(fn); if (e === 'open') setTimeout(fn, 0); }, send(d) { if (!closed && c.open) bd.postMessage({ f: me, t: id, d }); }, close() { if (!c.open) return; c.open = false; dl.delete(id); bd.postMessage({ f: me, t: id, x: 1 }); (h.close || []).forEach(fn => fn()); }, _e(e, x) { (h[e] || []).forEach(fn => fn(x)); } }; dl.set(id, c); return c; };
+    bd.onmessage = e => { const m = e.data; if (closed || m.t !== me) return; let c = dl.get(m.f); if (m.x) { if (c) { c.open = false; dl.delete(m.f); c._e('close'); } return; } if (!c) { c = mk(m.f); ev.direct && ev.direct(c); } c._e('data', m.d); };
+    return { dial(id) { return dl.get(id) || mk(id); }, send(to, d) { if (closed) return; bc.postMessage({ f: me, t: hub ? to : hubId, d }); }, close() { if (closed) return; for (const c of [...dl.values()]) c.close(); bd.close(); closed = true; if (hub) for (const id of ONL.players.keys()) bc.postMessage({ f: me, t: id, bye: 1 }); else if (hubId) bc.postMessage({ f: me, t: hubId, bye: 1 }); bc.close(); } };
   }
   const conns = new Map(); let peer = null, closed = false, hub = false;
   const bind = (id, c) => { conns.set(id, c); c.on('data', d => { if (!closed) ev.msg(hub ? id : 'hub', d); }); c.on('close', () => { conns.delete(id); if (closed) return; if (hub) ev.leave(id); else ev.lost(); }); c.on('error', () => { }); };
   netLoadPeer().then(() => {
     if (closed) return;
     const asClient = () => { try { peer && peer.destroy(); } catch (e) { } peer = new Peer({ debug: 0 });
+      peer.on('connection', c => { if (c.metadata && c.metadata.d && ev.direct) ev.direct(c); else try { c.close(); } catch (e) { } });
       peer.on('open', id => { if (closed) return; const c = peer.connect(HUBID, { reliable: true, serialization: 'json' }); c.on('open', () => { hub = false; bind('hub', c); ev.role(false, id); }); setTimeout(() => { if (!conns.size && !closed) ev.lost(); }, 12000); });
       peer.on('error', e => { if (closed) return; if (e.type === 'peer-unavailable') ev.lost(); else ev.error(e); }); };
     peer = new Peer(HUBID, { debug: 0 });
-    peer.on('open', id => { if (closed) return; hub = true; ev.role(true, id); peer.on('connection', c => c.on('open', () => { if (conns.size >= 60) { c.close(); return; } bind(c.peer, c); ev.join(c.peer); })); });
+    peer.on('open', id => { if (closed) return; hub = true; ev.role(true, id); peer.on('connection', c => { if (c.metadata && c.metadata.d) { if (ev.direct) ev.direct(c); return; } c.on('open', () => { if (conns.size >= 60) { c.close(); return; } bind(c.peer, c); ev.join(c.peer); }); }); });
     peer.on('error', e => { if (closed) return; if (e.type === 'unavailable-id') asClient(); else if (!hub) ev.error(e); });
     peer.on('disconnected', () => { if (!closed && hub) try { peer.reconnect(); } catch (e) { } });
   }).catch(e => ev.error(e));
-  return { send(to, d) { const c = conns.get(hub ? to : 'hub'); if (c && c.open) try { c.send(d); } catch (e) { } }, close() { closed = true; for (const c of conns.values()) try { c.close(); } catch (e) { } try { peer && peer.destroy(); } catch (e) { } } };
+  return { dial(id) { if (closed || !peer || peer.destroyed) return null; try { return peer.connect(id, { reliable: false, serialization: 'json', metadata: { d: 1 } }); } catch (e) { return null; } },
+    send(to, d) { const c = conns.get(hub ? to : 'hub'); if (c && c.open) try { c.send(d); } catch (e) { } }, close() { closed = true; for (const c of conns.values()) try { c.close(); } catch (e) { } try { peer && peer.destroy(); } catch (e) { } } };
 }
 
 // ---- connect / disconnect ----
@@ -55,6 +61,7 @@ function onlineStart() {
     lost: () => { onlineStop(true); if (ONL.want) { clearTimeout(ONL.retryT); ONL.retryT = setTimeout(() => { if (ONL.want && G.player && !inTitle) onlineStart(); }, typeof SRV !== 'undefined' && SRV.on ? 300 + Math.random() * 500 : 1500 + Math.random() * 3000); } },
     error: e => { console.warn('online', e && e.type); onlineStop(true); if (ONL.want) { clearTimeout(ONL.retryT); ONL.retryT = setTimeout(() => { if (ONL.want && G.player && !inTitle) onlineStart(); }, typeof SRV !== 'undefined' && SRV.on ? 3000 : 20000); } },
     msg: (from, d) => ONL.hub ? worldHubMsg(from, d) : worldClientMsg(d),
+    direct: c => { try { dirAccept(c); } catch (e) { } },
   });
 }
 function onlineStop(keepWant) {
