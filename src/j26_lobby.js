@@ -1,6 +1,6 @@
 // v25: a hero lobby (many characters), a separate create screen, tutorial only once, brighter world
 // ---------- roster storage: every hero's save, plus deletions so they sync across devices ----------
-const ROSTER_KEY = 'hollowmarch_roster_v1';
+let ROSTER_KEY = 'hollowmarch_roster_v1';
 function rosterGet() { try { const r = JSON.parse(lsGet(ROSTER_KEY) || 'null'); if (r && r.chars) { r.dead = r.dead || {}; return r; } } catch (e) { } return { v: 1, chars: {}, dead: {}, cur: null, tutDone: false }; }
 function rosterSet(r) { lsSet(ROSTER_KEY, JSON.stringify(r)); }
 const charT = s => { try { return JSON.parse(s).t || 0; } catch (e) { return 0; } };
