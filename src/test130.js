@@ -1,0 +1,26 @@
+const { chromium } = require('playwright');
+const path = require('path'); const DIR = __dirname;
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const W = +(process.env.W || 844), H = +(process.env.H || 390); const ctx = await b.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const pg = await ctx.newPage(); const errs = [];
+  pg.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('GPU stall'))) errs.push(m.type() + ': ' + m.text()); });
+  pg.on('pageerror', e => errs.push('PAGEERROR: ' + e.message + '\n' + e.stack));
+  await ctx.route('**/*', async r => { const u = r.request().url();
+    if (u.includes('cdn.jsdelivr.net/npm/three@0.160.0/')) return r.fulfill({ path: path.join(DIR, 'package', u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });
+    if (u.startsWith('http://game.test/')) return r.fulfill({ path: path.join(DIR, 'index.html'), contentType: 'text/html' });
+    if (u.includes('fonts.g')) return r.fulfill({ body: '', contentType: 'text/css' }); return r.continue(); });
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await pg.evaluate(() => localStorage.clear());
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await pg.tap(`.card[data-c="bonebinder"]`); await pg.tap('#bBegin'); await pg.waitForTimeout(800);
+  const R = {};
+  R.pot = await pg.evaluate(async () => { const G = __G, H = __H, p = G.player; p.tut = -1; H.changeZone('wild', 'from_town'); await new Promise(r => setTimeout(r, 300));
+    const n0 = p.belt.map(s => s.length).join(','); p.life = 10; __H.drinkBelt ? 0 : 0; const ev = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    ev('1'); const n1 = p.belt.map(s => s.length).join(','); ev('1'); const n2 = p.belt.map(s => s.length).join(','); H.step(4.2); ev('1'); const n3 = p.belt.map(s => s.length).join(',');
+    return { n0, n1, n2, n3, cd: (p.potCd - G.time).toFixed(1) }; });
+  await pg.waitForTimeout(300);
+  R.ult = await pg.evaluate(async () => { const p = __G.player; p.level = 30; p.skills.nightofgraves = 5; __H.recalc(p); p.binds.pad = ['nightofgraves', null, null, null, null, null]; p.ultCD = __G.time + 30; __H.step(0.2); await new Promise(r => setTimeout(r, 400)); const b = document.querySelector('#tpad .tbtn[data-s="nightofgraves"]'); return b ? b.className + ' ' + b.dataset.cd : 'none'; });
+  await pg.screenshot({ path: '/mnt/project-files/hollowmarch/shots/v94_cooldowns.png' });
+  console.log(JSON.stringify(R, null, 1)); console.log('ERRORS', errs.filter(e => !/ERR_TUNNEL|music/.test(e)).slice(0, 5).join('\n')); await b.close();
+})();
