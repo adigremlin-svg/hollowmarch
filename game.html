@@ -9192,7 +9192,7 @@ window.__NSTALE = NSTALE;
 //   are guests of the server and fight its monsters. Its own hero is invisible and never targeted.
 // Nothing is drawn on the server: the simulation runs on a timer and the renderer is never called.
 const SRV = (() => { let q = null; try { q = new URLSearchParams(location.search); } catch (e) { }
-  const m = q && q.get('srv'); return { on: m === 'world' || m === 'keep', mode: m || '', z: (q && q.get('z')) || '', dk: (q && q.get('dk')) || '0.0', started: false, ready: false, err: '' }; })();
+  const m = q && q.get('srv'); return { hz: Math.min(60, Math.max(5, +(q && q.get('hz')) || 30)), on: m === 'world' || m === 'keep', mode: m || '', z: (q && q.get('z')) || '', dk: (q && q.get('dk')) || '0.0', started: false, ready: false, err: '' }; })();
 if (SRV.on) {
   try { localStorage.setItem('hollowmarch_online', '1'); } catch (e) { }
   // no drawing, no audio, no saves on the server
@@ -9216,9 +9216,9 @@ function srvBegin() {
     p.dead = true; SRV.ready = true; console.info('[srv] ready', SRV.mode, G.zone && G.zone.id, SRV.dk);
   } catch (e) { SRV.err = String(e && e.stack || e); console.error('[srv] begin', e); }
   let last = performance.now();
-  setInterval(() => { const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+  setInterval(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (!G.player || !G.zone || inTitle) return; G.player.dead = true; G.paused = false;
-    try { simStep(dt); } catch (e) { console.warn('[srv] tick', e); } }, 33);
+    try { for (let t = dt; t > 1e-4; t -= 0.05) simStep(Math.min(0.05, t)); } catch (e) { console.warn('[srv] tick', e); } }, Math.round(1000 / SRV.hz));
 }
 // status for the server program
 window.__SRV = { SRV, fake(id, o) { if (SRV.on) ONL.players.set(id, { ...o, id, seen: Date.now() }); }, info() { const humans = [...ONL.players.values()].filter(P => !P.sv);

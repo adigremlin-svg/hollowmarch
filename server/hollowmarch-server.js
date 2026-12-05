@@ -12,14 +12,18 @@ const path = require('path');
 const fs = require('fs');
 
 const GAME_URL = process.env.HM_GAME_URL || 'https://adigremlin-svg.github.io/hollowmarch/game.html';
-const MAX_MAPS = +process.env.HM_MAX_MAPS || 8;          // most maps kept at once (memory ~300-500 MB each)
-const IDLE_MS = (+process.env.HM_IDLE_S || 90) * 1000;   // a map with no players is closed after this
+// HM_LITE=1 for tiny machines (1 GB, e.g. Google Cloud e2-micro): one map at a time, 20 ticks a second, one renderer process
+const LITE = process.env.HM_LITE === '1';
+const MAX_MAPS = +process.env.HM_MAX_MAPS || (LITE ? 1 : 8); // most maps kept at once (memory ~300 MB each)
+const IDLE_MS = (+process.env.HM_IDLE_S || (LITE ? 20 : 90)) * 1000; // a map with no players is closed after this
+const HZ = +process.env.HM_HZ || (LITE ? 20 : 30);
 const TICK_MS = 4000;
 const UPDATE_MS = (+process.env.HM_UPDATE_S || 120) * 1000;
 const REPO = path.join(__dirname, '..');
 const STATUS_FILE = path.join(__dirname, 'status.json');
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox',
-  '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
+  '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+  '--disable-dev-shm-usage', '--disable-extensions', '--disable-component-update', '--no-first-run'].concat(LITE ? ['--renderer-process-limit=1', '--disable-features=site-per-process', '--js-flags=--max-old-space-size=384'] : []);
 
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19).replace('T', ' '), ...a);
 let browser = null, ctx = null, world = null, worldFails = 0, version = '', stopping = false, needRestart = '';
@@ -30,14 +34,14 @@ async function openPage(query, tag) {
   page.on('pageerror', e => log(`[${tag}] page error:`, e.message));
   page.on('console', m => { const t = m.text(); if (/\[srv\]|keeper|handing|online /.test(t)) log(`[${tag}]`, t.slice(0, 300)); });
   page.on('crash', () => log(`[${tag}] crashed`));
-  await page.goto(GAME_URL + (GAME_URL.includes('?') ? '&' : '?') + query + '&t=' + Date.now(), { timeout: 180000 });
+  await page.goto(GAME_URL + (GAME_URL.includes('?') ? '&' : '?') + query + '&hz=' + HZ + '&t=' + Date.now(), { timeout: 300000 });
   return page;
 }
 async function info(page) { return page.evaluate(() => window.__SRV ? window.__SRV.info() : null); }
 
 async function startAll() {
   browser = await chromium.launch({ headless: true, args: ARGS });
-  ctx = await browser.newContext({ viewport: { width: 640, height: 400 }, serviceWorkers: 'block' });
+  ctx = await browser.newContext({ viewport: LITE ? { width: 320, height: 200 } : { width: 640, height: 400 }, serviceWorkers: 'block' });
   // no Google sign-in, no cloud saves, no leaderboard writes from the server
   await ctx.route(/(gstatic|googleapis|firebase)/, r => r.fulfill({ status: 404, body: '' }));
   // test hooks: serve three.js from a local folder, use the in-browser transport instead of PeerJS
@@ -65,7 +69,10 @@ async function tick() {
   const want = new Set(wi.maps || []), now = Date.now();
   for (const key of want) {
     if (keepers.has(key)) { keepers.get(key).idleSince = 0; continue; }
-    if (keepers.size >= MAX_MAPS) { log('map limit reached, not keeping', key); continue; }
+    if (keepers.size >= MAX_MAPS) { // make room by closing a map nobody is on any more
+      const idle = [...keepers].find(([k, K]) => K.page && !want.has(k));
+      if (idle) { keepers.delete(idle[0]); try { await idle[1].page.close(); } catch (e) { } log('closed empty map for', key, idle[0]); }
+      else { log('map limit reached, not keeping', key); continue; } }
     const [z, dk] = key.split('#');
     const K = { page: null, idleSince: 0, fails: 0 }; keepers.set(key, K);
     openPage(`srv=keep&z=${encodeURIComponent(z)}&dk=${encodeURIComponent(dk)}`, 'map ' + key)
@@ -107,7 +114,7 @@ process.on('SIGTERM', () => shutdown(0)); process.on('SIGINT', () => shutdown(0)
 process.on('unhandledRejection', e => log('unhandled', e && e.message));
 
 (async () => {
-  log('Hollowmarch server starting, game at', GAME_URL);
+  log('Hollowmarch server starting, game at', GAME_URL, LITE ? '(lite)' : '', 'maps', MAX_MAPS);
   try { version = await gameVersion(); } catch (e) { }
   await startAll();
   let busy = false;
