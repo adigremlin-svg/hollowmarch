@@ -14,7 +14,7 @@ const fs = require('fs');
 const GAME_URL = process.env.HM_GAME_URL || 'https://adigremlin-svg.github.io/hollowmarch/game.html';
 // HM_LITE=1 for tiny machines (1 GB, e.g. Google Cloud e2-micro): one map at a time, 20 ticks a second, one renderer process
 const LITE = process.env.HM_LITE === '1';
-const MAX_MAPS = +process.env.HM_MAX_MAPS || (LITE ? 1 : 8); // most maps kept at once (memory ~300 MB each)
+const MAX_MAPS = +process.env.HM_MAX_MAPS || (LITE ? 2 : 8); // most maps kept at once; the world page keeps one of them (memory ~300 MB per extra page)
 const IDLE_MS = (+process.env.HM_IDLE_S || (LITE ? 20 : 90)) * 1000; // a map with no players is closed after this
 const HZ = +process.env.HM_HZ || (LITE ? 20 : 30);
 const TICK_MS = 4000;
@@ -51,7 +51,9 @@ async function startAll() {
   if (process.env.HM_NETLOCAL) await ctx.addInitScript(() => { try { localStorage.setItem('hollowmarch_netlocal', '1'); } catch (e) { } });
   world = await openPage('srv=world', 'world'); worldFails = 0;
   log('world relay started');
-  for (let i = 0; i < Math.min(MAX_MAPS, 2); i++) await openKeeper(i);
+  // v101: the world page is keeper 1 (one page less in memory); the others are separate pages, opened warm
+  pool[0] = { page: world, key: '', idleSince: 0, fails: 0, busy: false, guests: 0, keeper: false, isWorld: true };
+  for (let i = 1; i < Math.min(MAX_MAPS, 2); i++) await openKeeper(i);
 }
 async function openKeeper(i) {
   const K = pool[i] = { page: null, key: '', idleSince: 0, fails: 0, busy: true, guests: 0, keeper: false };
@@ -64,6 +66,7 @@ async function aimKeeper(K, key) {
   K.busy = true; const [z, dk] = key ? key.split('#') : ['', '0.0']; const t0 = Date.now();
   try {
     const ok = await K.page.evaluate(([z, dk]) => window.__SRV && window.__SRV.retarget ? window.__SRV.retarget(z, dk) : null, [z, dk]);
+    if (ok === null && K.isWorld) { K.noAim = true; throw new Error('this game build cannot keep a map on the world page'); }
     if (ok === null) await K.page.goto(GAME_URL + (GAME_URL.includes('?') ? '&' : '?') + `srv=keep&z=${encodeURIComponent(z)}&dk=${encodeURIComponent(dk)}&hz=${HZ}&t=${Date.now()}`, { timeout: 300000 });
     else if (!ok) throw new Error('retarget failed');
     K.key = key; K.idleSince = 0; K.fails = 0; log(key ? `keeping map ${key} (${Date.now() - t0} ms)` : 'keeper back in town');
@@ -91,12 +94,13 @@ async function tick() {
   for (const key of want) {
     if (pool.some(K => K.key === key)) continue;
     // a free keeper, else one whose map is empty now (the longest empty first)
-    let K = pool.find(K => K.page && !K.busy && !K.key) || pool.filter(K => K.page && !K.busy && K.key && K.idleSince).sort((a, b) => a.idleSince - b.idleSince)[0];
+    let K = pool.find(K => K.page && !K.busy && !K.noAim && !K.key) || pool.filter(K => K.page && !K.busy && !K.noAim && K.key && K.idleSince).sort((a, b) => a.idleSince - b.idleSince)[0];
     if (!K && pool.length < MAX_MAPS) { await openKeeper(pool.length); K = pool[pool.length - 1]; if (!K.page) K = null; }
     if (!K) { log('all keepers busy, not keeping', key); continue; }
     await aimKeeper(K, key);
   }
   for (let i = 0; i < pool.length; i++) { const K = pool[i]; if (K.busy) continue;
+    if (K.isWorld) { if (K.key && K.idleSince && now - K.idleSince > IDLE_MS) await aimKeeper(K, ''); K.guests = wi.guests; K.keeper = wi.keeper; continue; }
     if (!K.page || K.fails >= 5) { log('keeper', i + 1, 'not answering, reopening'); try { K.page && await K.page.close(); } catch (e) { } openKeeper(i); continue; }
     if (K.key && K.idleSince && now - K.idleSince > IDLE_MS) await aimKeeper(K, '');
     let ki = null; try { ki = await info(K.page); } catch (e) { }

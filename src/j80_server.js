@@ -17,7 +17,8 @@ if (SRV.on) {
   // the server's hero does not count as a party member when monster life grows with the party
   { const sc = NET.scale.bind(NET); NET.scale = n => sc(Math.max(1, n - 1)); }
   showTitle = wrap(showTitle, function (orig, ...a) { const r = orig(...a); if (!SRV.started) { SRV.started = true; setTimeout(srvBegin, 50); } return r; });
-  worldMe = wrap(worldMe, function (orig) { const r = orig(); r.sv = SRV.mode; if (SRV.mode === 'keep') { r.zn = SRV.z; r.dk = SRV.dk; r.zt = 1; } return r; });
+  // v101: the world relay also keeps a map (saves a whole browser page on small machines); while it does, it counts as a keeper
+  worldMe = wrap(worldMe, function (orig) { const r = orig(); r.sv = SRV.mode === 'world' && SRV.z ? 'keep' : SRV.mode; if (SRV.mode === 'keep' || SRV.z) { r.zn = SRV.z; r.dk = SRV.dk; r.zt = 1; } return r; });
 }
 function srvBegin() {
   try {

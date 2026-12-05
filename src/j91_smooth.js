@@ -94,3 +94,27 @@ function srvAdopt(list) {
   console.info('[srv] adopted the map:', moved, 'monsters kept,', gone.size, 'already dead');
 }
 window.__DIR = DIR;
+// ---- v101: monsters from the server glide too, and your hits do not "bounce back" on their life bars ----
+netGuestSnap = wrap(netGuestSnap, function (orig, d) {
+  const now = performance.now(), prev = new Map();
+  try { for (const s of (d && d.m) || []) { const m = NET.puppets.get(s[0]); if (m && m.tx !== undefined) prev.set(m, [m.tx, m.tz, m._st || now]); } } catch (e) { }
+  const r = orig(d);
+  try {
+    for (const s of (d && d.m) || []) { const m = NET.puppets.get(s[0]); if (!m) continue; const P = prev.get(m);
+      if (P && (m.tx !== P[0] || m.tz !== P[1])) { const dtA = (now - P[2]) / 1000; if (dtA > 0.03 && dtA < 0.6) { let vx = (m.tx - P[0]) / dtA, vz = (m.tz - P[1]) / dtA; const sp = Math.hypot(vx, vz); if (sp > 10) { vx *= 10 / sp; vz *= 10 / sp; } m.pvx = vx; m.pvz = vz; } else { m.pvx = 0; m.pvz = 0; } }
+      else { m.pvx = 0; m.pvz = 0; }
+      m._st = now;
+      if (m._hitT && G.time - m._hitT < 0.6 && !m.dead && m._hitLife > 0) m.life = Math.max(1, Math.min(m.life, m._hitLife)); }
+  } catch (e) { }
+  return r;
+});
+netPuppetUpdate = wrap(netPuppetUpdate, function (orig, m, dt) {
+  if (!m || m.dead || !(m.pvx || m.pvz) || !m._st || m.nst === 2 || m.nst === 3 || m.tx === undefined) return orig(m, dt);
+  const age = Math.min(0.15, (performance.now() - m._st) / 1000 + 0.05), tx = m.tx, tz = m.tz;
+  m.tx = tx + m.pvx * age; m.tz = tz + m.pvz * age;
+  try { return orig(m, dt); } finally { m.tx = tx; m.tz = tz; }
+});
+damageMonster = wrap(damageMonster, function (orig, m, ...a) { const r = orig(m, ...a); try { if (m && m.puppet && NET.guest()) { m._hitT = G.time; m._hitLife = m.life; } } catch (e) { } return r; });
+// v101 fix: a hero who kept a map and then joins a new keeper must start from that keeper's map. Both counted their
+// map changes from 1, so the join looked like "same map" and the old monsters stayed next to the keeper's copies.
+netJoinAuto = wrap(netJoinAuto, function (orig, ...a) { if (!NET.on()) NET.zk = -1; return orig(...a); });
