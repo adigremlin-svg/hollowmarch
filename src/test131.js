@@ -1,0 +1,25 @@
+const { chromium } = require('playwright');
+const path = require('path'); const DIR = __dirname;
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const W = +(process.env.W || 844), H = +(process.env.H || 390); const ctx = await b.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const pg = await ctx.newPage(); const errs = [];
+  pg.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('GPU stall'))) errs.push(m.type() + ': ' + m.text()); });
+  pg.on('pageerror', e => errs.push('PAGEERROR: ' + e.message + '\n' + e.stack));
+  await ctx.route('**/*', async r => { const u = r.request().url();
+    if (u.includes('cdn.jsdelivr.net/npm/three@0.160.0/')) return r.fulfill({ path: path.join(DIR, 'package', u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });
+    if (u.startsWith('http://game.test/')) return r.fulfill({ path: path.join(DIR, 'index.html'), contentType: 'text/html' });
+    if (u.includes('fonts.g')) return r.fulfill({ body: '', contentType: 'text/css' }); return r.continue(); });
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await pg.evaluate(() => localStorage.clear());
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await pg.tap(`.card[data-c="emberwitch"]`); await pg.tap('#bBegin'); await pg.waitForTimeout(800);
+  const R = {};
+  R.mast = await pg.evaluate(async () => { const G = __G, H = __H, p = G.player; p.tut = -1; p.level = 25; H.recalc(p); H.changeZone('wild', 'from_town'); await new Promise(r => setTimeout(r, 300)); G.zone.monsters.forEach(m => { m.dead = true; m.mesh.visible = false; });
+    const out = {}; for (const L of [1, 10, 20]) { p.skills.cinder = L; H.recalc(p); let tot = 0; for (let i = 0; i < 6; i++) { p.dead = false; p.life = 1e6; const m = __spawn(G.zone, "saltwight", p.x + 4, p.z, 1); m.dmg = [0, 0]; m.life = m.maxLife = 1e7; p.mana = 1e5; p.busy = 0; H.startCast(p, 'cinder', m.x, m.z, m); H.step(2.5); tot += 1e7 - m.life; m.dead = true; m.mesh.visible = false; } out['L' + L] = Math.round(tot / 6); } return out; });
+  R.daily = await pg.evaluate(async () => { const p = __G.player; p.riftMax = 3; __MORE.startDaily(); await new Promise(r => setTimeout(r, 400)); const R = __G.rift; const g = __G.zone.monsters.find(m => !m.dead) || null; return { zone: __G.zone.id, daily: R && R.daily, mods: R && R.mods }; });
+  R.elite = await pg.evaluate(async () => { const G = __G, p = G.player; const dbg = {}; p.dead = false; if (p.anim) p.anim.dead = false; p.life = p.S.maxLife; G.zone.monsters.forEach(m => { m.dead = true; m.mesh.visible = false; }); const m = __spawn(G.zone, 'saltwight', p.x + 7, p.z, 15, { champ: true, mods: ['gravewell', 'shadebrand', 'mirrorhide'] }); m.state = 'chase'; m.life = m.maxLife = 1e6; const x0 = p.x; p.life = p.S.maxLife; for (let i = 0; i < 40; i++) { m.x = p.x + 7; m.z = p.z; __H.step(0.25); } const l0 = p.life; __NET.dmg(m, { phys: 500 }); dbg.mods = m.mods.join(); dbg.k = m.__gravewell; dbg.st = m.state; dbg.dead = m.dead; dbg.life = m.life; dbg.imm = m.immune; dbg.zone = G.zone.id; dbg.pdead = p.dead; return { dbg, pulled: +(x0 - p.x).toFixed(1), lifeLost: Math.round(p.S.maxLife - p.life), mirror: Math.round(l0 - p.life) }; });
+  R.stash = await pg.evaluate(async () => { const p = __G.player; __H.changeZone('town', 'start'); await new Promise(r => setTimeout(r, 300)); for (let i = 0; i < 6; i++) p.stash.autoAdd(__H.genGear(20, 150, i % 2 ? 'rare' : 'magic')); __H.UI.open('stash'); await new Promise(r => setTimeout(r, 300)); const i = document.querySelector('#pStash .qsearch'); i.value = 'rare'; i.dispatchEvent(new Event('input')); return { box: !!i, dim: document.querySelectorAll('#pStash .it.qdim').length, all: document.querySelectorAll('#pStash .it').length }; });
+  await pg.screenshot({ path: '/mnt/project-files/hollowmarch/shots/v95_stash.png' });
+  console.log(JSON.stringify(R, null, 1)); console.log('ERRORS', errs.filter(e => !/ERR_TUNNEL|music/.test(e)).slice(0, 5).join('\n')); await b.close();
+})();

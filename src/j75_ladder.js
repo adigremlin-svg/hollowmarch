@@ -9,7 +9,7 @@ const LADDER = {
     const p = G.player; if (!this.ok() || !p || inTitle) return; const s = this.sig(p); const now = Date.now();
     if (!force && s === this.last && now - (this.at || 0) < 120000) return; this.last = s; this.at = now;
     const { fs, db } = GSIGN.fb, Z = G.zone && ZONES[G.zone.id];
-    const doc = { uid: GSIGN.user.uid, n: String(p.name || 'Wanderer').slice(0, 16), c: CLASSES[p.cls].name, l: p.level, pg: p.paragon || 0, xp: Math.round(p.xp || 0), dm: p.difficulty || 0, T: p.difficulty === 2 ? (p.torment || 0) : 0, hc: !!p.hardcore, z: Z ? String(Z.name).slice(0, 32) : '', at: now };
+    const doc = { uid: GSIGN.user.uid, n: String(p.name || 'Wanderer').slice(0, 16), c: CLASSES[p.cls].name, l: p.level, pg: p.paragon || 0, xp: Math.round(p.xp || 0), dm: p.difficulty || 0, T: p.torment || 0, hc: !!p.hardcore, z: Z ? String(Z.name).slice(0, 32) : '', at: now };
     try { await fs.setDoc(fs.doc(db, 'rifts', GBOARD.id(p)), doc, { merge: true }); this.err = null; } catch (e) { this.err = (e && e.code) || 'error'; console.warn('ladder', this.err); }
   },
   tick(dt) { if ((this.t -= dt) > 0) return; this.t = 20; this.push(false); },
@@ -32,7 +32,7 @@ const LADDER = {
     else if (this.err && !this.rows) body = `<div class="lsub">${this.err === 'permission-denied' ? tr('The leaderboard is not switched on yet.') : tr('The leaderboard could not be reached.')}</div>`;
     else if (!this.rows) body = `<div class="lsub">${tr('Loading…')}</div>`;
     else {
-      const rows = this.rows.filter(r => r.n && r.l).sort((a, b) => (b.l - a.l) || ((b.pg || 0) - (a.pg || 0)) || ((b.xp || 0) - (a.xp || 0)));
+      const rows = this.rows.filter(r => r.n && r.l && (!this.cls || r.c === this.cls)).sort((a, b) => (b.l - a.l) || ((b.pg || 0) - (a.pg || 0)) || ((b.xp || 0) - (a.xp || 0)));
       const on = rows.filter(r => now - (r.at || 0) < 180000).length;
       body = `<div class="lsub">${rows.length} ${tr('heroes')} · <span class="ldot"></span>${on} ${tr('playing now')}${me ? '' : ' · ' + tr('Sign in with Google on the title screen to appear here.')}</div><div class="lwrap"><table class="ltab">` + rows.map((r, i) => {
         const live = now - (r.at || 0) < 180000, D = DIFFS[r.dm || 0] || DIFFS[0];

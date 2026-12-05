@@ -4566,7 +4566,7 @@ function goFull() {
     if (pr && pr.then) pr.then(lock).catch(() => { }); else lock(); } catch (e) { }
 }
 tryLandscape = function () { goFull(); };
-for (const ev of ['click', 'keydown']) addEventListener(ev, e => { if (!fsAuto || (e.key && e.key === 'Escape')) return; if (e.target && e.target.closest && e.target.closest('#gbar,[data-nofs]')) return; goFull(); }, { capture: true, passive: true });
+for (const ev of ['click', 'keydown']) addEventListener(ev, e => { if (!fsAuto || (e.key && e.key === 'Escape')) return; if (e.target && e.target.closest && e.target.closest('#gbar,[data-nofs],input,textarea,select,#pWorld,#pTrade')) return; goFull(); }, { capture: true, passive: true });
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (fsEl()) fsAuto = false; const c = $('#fsChk'); if (c) c.checked = !!fsEl() || FS_PREF; });
 boot = wrap(boot, async function (orig, data) { const r = await orig(data);
   try { const sec = [...document.querySelectorAll('#menu .msec')].find(s => s.querySelector('h3')?.textContent === 'Display');
@@ -5857,7 +5857,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v88';
+const HM_VERSION = 'v97';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -8984,7 +8984,7 @@ const LADDER = {
     const p = G.player; if (!this.ok() || !p || inTitle) return; const s = this.sig(p); const now = Date.now();
     if (!force && s === this.last && now - (this.at || 0) < 120000) return; this.last = s; this.at = now;
     const { fs, db } = GSIGN.fb, Z = G.zone && ZONES[G.zone.id];
-    const doc = { uid: GSIGN.user.uid, n: String(p.name || 'Wanderer').slice(0, 16), c: CLASSES[p.cls].name, l: p.level, pg: p.paragon || 0, xp: Math.round(p.xp || 0), dm: p.difficulty || 0, T: p.difficulty === 2 ? (p.torment || 0) : 0, hc: !!p.hardcore, z: Z ? String(Z.name).slice(0, 32) : '', at: now };
+    const doc = { uid: GSIGN.user.uid, n: String(p.name || 'Wanderer').slice(0, 16), c: CLASSES[p.cls].name, l: p.level, pg: p.paragon || 0, xp: Math.round(p.xp || 0), dm: p.difficulty || 0, T: p.torment || 0, hc: !!p.hardcore, z: Z ? String(Z.name).slice(0, 32) : '', at: now };
     try { await fs.setDoc(fs.doc(db, 'rifts', GBOARD.id(p)), doc, { merge: true }); this.err = null; } catch (e) { this.err = (e && e.code) || 'error'; console.warn('ladder', this.err); }
   },
   tick(dt) { if ((this.t -= dt) > 0) return; this.t = 20; this.push(false); },
@@ -9007,7 +9007,7 @@ const LADDER = {
     else if (this.err && !this.rows) body = `<div class="lsub">${this.err === 'permission-denied' ? tr('The leaderboard is not switched on yet.') : tr('The leaderboard could not be reached.')}</div>`;
     else if (!this.rows) body = `<div class="lsub">${tr('Loading…')}</div>`;
     else {
-      const rows = this.rows.filter(r => r.n && r.l).sort((a, b) => (b.l - a.l) || ((b.pg || 0) - (a.pg || 0)) || ((b.xp || 0) - (a.xp || 0)));
+      const rows = this.rows.filter(r => r.n && r.l && (!this.cls || r.c === this.cls)).sort((a, b) => (b.l - a.l) || ((b.pg || 0) - (a.pg || 0)) || ((b.xp || 0) - (a.xp || 0)));
       const on = rows.filter(r => now - (r.at || 0) < 180000).length;
       body = `<div class="lsub">${rows.length} ${tr('heroes')} · <span class="ldot"></span>${on} ${tr('playing now')}${me ? '' : ' · ' + tr('Sign in with Google on the title screen to appear here.')}</div><div class="lwrap"><table class="ltab">` + rows.map((r, i) => {
         const live = now - (r.at || 0) < 180000, D = DIFFS[r.dm || 0] || DIFFS[0];
@@ -9185,6 +9185,993 @@ netJoin = wrap(netJoin, function (orig, ...a) { NET.lastSnap = performance.now()
 netGuestZone = wrap(netGuestZone, function (orig, ...a) { NET.lastSnap = performance.now() + 8000; return orig(...a); });
 try { LANGX.map.set('The party leader is away. You play on alone.', 'Liderul grupului lipsește. Joci mai departe singur.'); } catch (e) { }
 window.__NSTALE = NSTALE;
+// ---- v88 safety net: one broken number must never freeze the world.
+// Found by a long play test: a caster monster stepping back from a hero standing exactly on it divided by zero,
+// its position became NaN, every sound it made then threw an error, and that error stopped the update of every
+// monster after it, every frame. Monsters stood still and nobody could hurt the hero any more.
+const SAFE = { errs: 0, last: 0, fixed: 0 };
+const fin = v => typeof v === 'number' && isFinite(v);
+// 1. movement: a step that is not a number is not taken
+moveCircle = wrap(moveCircle, function (orig, e, dx, dy) { if (!fin(dx) || !fin(dy)) return false; return orig(e, dx, dy); });
+// 2. sound: a bad volume or a bad position plays nothing instead of throwing
+AudioSys.play = wrap(AudioSys.play, function (orig, name, vol, x, z, ...a) {
+  if (vol !== undefined && !fin(vol)) return; if (x !== undefined && (!fin(x) || !fin(z))) return;
+  try { return orig.call(this, name, vol, x, z, ...a); } catch (e) { SAFE.note(e); }
+});
+SAFE.note = function (e) { SAFE.errs++; const now = performance.now(); if (now - SAFE.last > 20000) { SAFE.last = now; console.warn('safety', e && e.message); } };
+// 3. a monster that lost its position goes back home; a monster whose update throws is skipped this frame, the rest still act
+SAFE.heal = function (m) {
+  if (fin(m.x) && fin(m.z) && fin(m.life)) return;
+  const h = m.home && fin(m.home[0]) && fin(m.home[1]) ? m.home : null, p = G.player;
+  m.x = h ? h[0] : p.x + 3; m.z = h ? h[1] : p.z + 3; if (!fin(m.life)) m.life = m.maxLife || 1; m.busy = 0; m.onFire = null; m.dash = null; m.wp = null; SAFE.fixed++;
+};
+updateMonster = wrap(updateMonster, function (orig, m, dt) {
+  try { if (!m.dead && !m.puppet) SAFE.heal(m); return orig(m, dt); } catch (e) { SAFE.note(e); try { m.busy = 0; m.onFire = null; } catch (e2) { } }
+});
+updateSummons = wrap(updateSummons, function (orig, dt) {
+  try { for (const s of G.summons) if (!s.dead && (!fin(s.x) || !fin(s.z))) { s.x = G.player.x + 1; s.z = G.player.z + 1; SAFE.fixed++; } } catch (e) { }
+  try { return orig(dt); } catch (e) { SAFE.note(e); }
+});
+updateProjectiles = wrap(updateProjectiles, function (orig, dt) {
+  try { const L = G.projectiles; for (let i = L.length - 1; i >= 0; i--) { const P = L[i]; if (fin(P.x) && fin(P.z)) continue; if (P.mesh && P.mesh.parent) P.mesh.parent.remove(P.mesh); L.splice(i, 1); SAFE.fixed++; } } catch (e) { }
+  try { return orig(dt); } catch (e) { SAFE.note(e); }
+});
+// 4. the hero: if the hero's own position ever breaks, put the hero back at the zone entrance
+simStep = wrap(simStep, function (orig, dt) {
+  const p = G.player; if (p && (!fin(p.x) || !fin(p.z))) { try { const z = G.zone, e = z && (z.entries && (z.entries.start || Object.values(z.entries)[0])); p.x = e ? e[0] : 0; p.z = e ? e[1] : 0; SAFE.fixed++; } catch (e) { } }
+  return orig(dt);
+});
+window.__SAFE = SAFE;
+// 5. v89: two kinds of ward shared one field. The Wardstone power stored a plain number, the bone and brine wards an object.
+// The object code read the number as a ward that never ends and turned every hit into NaN, so the hero stopped losing life.
+SAFE.normWard = function (p) { if (p && typeof p.ward === 'number') { p.ward = p.ward > 0 ? { hp: Math.round(p.ward), until: G.time + 30, col: 0xffe0a0 } : null; if (p.ward) p.wardMax = p.ward.hp; } };
+damagePlayer = wrap(damagePlayer, function (orig, pkt, src, ...a) {
+  const p = G.player; try { SAFE.normWard(p); if (pkt) { let bad = false; for (const k in pkt) if (typeof pkt[k] === 'number' && !fin(pkt[k])) bad = true; if (bad) { pkt = { ...pkt }; for (const k in pkt) if (typeof pkt[k] === 'number' && !fin(pkt[k])) pkt[k] = 0; SAFE.fixed++; } } } catch (e) { }
+  const l0 = p && p.life; const r = orig(pkt, src, ...a);
+  try { if (p && !fin(p.life)) { p.life = fin(l0) ? l0 : p.S.maxLife; SAFE.fixed++; } } catch (e) { }
+  return r;
+});
+simStep = wrap(simStep, function (orig, dt) {
+  const p = G.player; try { if (p) { SAFE.normWard(p); if (!fin(p.life)) { p.life = p.S.maxLife; SAFE.fixed++; } if (!fin(p.mana)) { p.mana = p.S.maxMana; SAFE.fixed++; } if (p.roll && !(p.roll.t > 0 && p.roll.t < 1)) p.roll = null; } } catch (e) { }
+  return orig(dt);
+});
+// ---- v90: easy skill buttons. A pencil on the phone pad (and a button in the Skills window) opens an editor:
+// tap a button, then tap the skill it should hold. Two sets of buttons, swapped with one tap (⇄).
+const SKB = { sel: 'L' };
+SKB.tr = s => { try { return LANGX.tr(s); } catch (e) { return s; } };
+SKB.acts = p => Object.keys(SKILLS).filter(id => SKILLS[id].cls === p.cls && SKILLS[id].type === 'active' && p.skills[id]);
+SKB.ok = (p, id) => id && SKILLS[id] && (id === 'attack' || (p.skills[id] && SKILLS[id].type === 'active'));
+SKB.init = function (p) { const B = p.binds; if (!Array.isArray(B.pad)) B.pad = [null, null, null, null, null, null]; if (!Array.isArray(B.sets)) { B.sets = [{ L: B.L, pad: B.pad.slice() }, { L: B.L, pad: B.pad.slice() }]; B.cur = 0; } return B; };
+// the six phone buttons: chosen ones stay where they were put, empty ones fill with other learned skills
+SKB.list = function (p, orig) {
+  const B = SKB.init(p), auto = orig.filter(id => !B.pad.includes(id) && id !== B.L), used = new Set([B.L]), out = [];
+  for (let i = 0; i < 6; i++) { let id = B.pad[i]; if (!SKB.ok(p, id) || id === 'attack' || used.has(id)) id = null; if (!id) while (auto.length && !id) { const a = auto.shift(); if (!used.has(a)) id = a; } if (id) { used.add(id); out.push(id); } }
+  return out;
+};
+TOUCH.padList = wrap(TOUCH.padList, function (orig) { const r = orig.call(this); try { const p = G.player; const all = [...r, ...SKB.acts(p)]; return SKB.list(p, [...new Set(all)]); } catch (e) { return r; } });
+SKB.sync = function (p) { const B = SKB.init(p); B.sets[B.cur || 0] = { L: B.L, pad: B.pad.slice() }; B.F = B.F || {}; for (let i = 0; i < 6; i++) { if (B.pad[i]) B.F[i + 1] = B.pad[i]; } if (B.pad[0] && (!B.R || B.R === 'attack')) B.R = B.pad[0]; TOUCH.padKey = TOUCH.padSKey = null; UI._ks = null; };
+SKB.swap = function () {
+  const p = G.player; if (!p) return; const B = SKB.init(p); B.sets[B.cur || 0] = { L: B.L, pad: B.pad.slice() }; B.cur = 1 - (B.cur || 0); const S = B.sets[B.cur];
+  B.L = SKB.ok(p, S.L) ? S.L : 'attack'; B.pad = S.pad.slice(); if (B.pad[0] && SKB.ok(p, B.pad[0])) B.R = B.pad[0]; TOUCH.padKey = TOUCH.padSKey = null; UI._ks = null;
+  AudioSys.play('click'); toast(SKB.tr('Skill set') + ' ' + (B.cur + 1), '#c9a463'); if (!$('#skbar').hidden) SKB.render();
+};
+SKB.open = function () { const p = G.player; if (!p) return; SKB.init(p); SKB.sel = 'L'; $('#skbar').hidden = false; SKB.render(); AudioSys.play('click'); };
+SKB.close = function () { $('#skbar').hidden = true; try { saveGame(); } catch (e) { } };
+SKB.render = function () {
+  const p = G.player, B = SKB.init(p), el = $('#skbar'), tr = SKB.tr, ic = id => id ? `background-image:url('${skillIconURL(id)}')` : '';
+  const shown = TOUCH.padList(); const touch = document.body.classList.contains('touch');
+  const slot = (k, id, lbl, auto) => `<div class="sbs${SKB.sel === k ? ' on' : ''}${auto ? ' auto' : ''}" data-k="${k}"><i style="${ic(id)}"></i><span>${lbl}</span></div>`;
+  let h = `<h2>${tr('Skill buttons')}</h2><button class="x" id="skbX">×</button>`;
+  h += `<div class="sbsets"><button class="btn${(B.cur || 0) === 0 ? ' on' : ''}" data-set="0">${tr('Set')} 1</button><button class="btn${B.cur === 1 ? ' on' : ''}" data-set="1">${tr('Set')} 2</button></div>`;
+  h += `<div class="sbrow">${slot('L', B.L || 'attack', touch ? tr('Big') : tr('Left'))}${[0, 1, 2, 3, 4, 5].map(i => slot(i, B.pad[i] || shown[i], touch ? String(i + 1) : 'F' + (i + 1), !B.pad[i])).join('')}</div>`;
+  h += `<div class="sbhint">${tr('Tap a button above, then the skill it should use.')}</div><div class="sbgrid">`;
+  const opts = ['attack', ...SKB.acts(p)]; h += opts.map(id => `<div class="sbk" data-id="${id}" title="${esc(SKILLS[id].name)}"><i style="${ic(id)}"></i><span>${esc(tr(SKILLS[id].name))}</span></div>`).join('');
+  h += `</div><div class="sbacts"><button class="btn" id="skbClr">${tr('Clear this button')}</button><button class="btn" id="skbAuto">${tr('Fill automatically')}</button></div>`;
+  el.innerHTML = h;
+  el.querySelector('#skbX').onclick = () => SKB.close();
+  el.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { if (+b.dataset.set !== (B.cur || 0)) SKB.swap(); });
+  el.querySelectorAll('.sbs').forEach(s => s.onclick = () => { SKB.sel = s.dataset.k === 'L' ? 'L' : +s.dataset.k; AudioSys.play('click'); SKB.render(); });
+  el.querySelectorAll('.sbk').forEach(s => s.onclick = () => { const id = s.dataset.id;
+    if (SKB.sel === 'L') B.L = id;
+    else { if (id === 'attack') { B.L = 'attack'; } else { const j = B.pad.indexOf(id); if (j >= 0 && j !== SKB.sel) B.pad[j] = B.pad[SKB.sel] || null; B.pad[SKB.sel] = id; if (SKB.sel === 0) B.R = id; } SKB.sel = Math.min(5, SKB.sel + 1); }
+    SKB.sync(p); AudioSys.play('click'); SKB.render(); });
+  el.querySelector('#skbClr').onclick = () => { if (SKB.sel === 'L') B.L = 'attack'; else B.pad[SKB.sel] = null; SKB.sync(p); SKB.render(); };
+  el.querySelector('#skbAuto').onclick = () => { B.pad = [null, null, null, null, null, null]; SKB.sync(p); SKB.render(); };
+};
+{ const d = document.createElement('div'); d.id = 'skbar'; d.className = 'panel'; d.hidden = true; $('#app').appendChild(d);
+  const st = document.createElement('style'); st.textContent = `#skbar{left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));width:min(560px,calc(100% - 20px));max-height:calc(100% - 20px);z-index:60}
+#skbar .sbsets{display:flex;gap:6px;justify-content:center;margin-bottom:8px}#skbar .sbsets .btn{padding:4px 14px}
+#skbar .sbrow{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#skbar .sbs,#skbar .sbk{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font:600 11px 'Alegreya Sans',sans-serif;color:#cbbfa8;text-align:center}
+#skbar .sbs i{width:50px;height:50px;border:2px solid #6b5535;border-radius:50%;background:#000 center/cover;display:block}
+#skbar .sbs.auto i{opacity:.55;border-style:dashed}#skbar .sbs.on i{border-color:#ffd27a;box-shadow:0 0 10px rgba(255,200,100,.6)}#skbar .sbs.on span{color:#ffd27a}
+#skbar .sbhint{text-align:center;font-size:12px;color:var(--dim);margin:8px 0 6px}
+#skbar .sbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}
+#skbar .sbk{padding:4px 2px;border:1px solid #3a2d1c;border-radius:6px;background:rgba(0,0,0,.25)}#skbar .sbk:active{border-color:#ffd27a}
+#skbar .sbk i{width:40px;height:40px;border-radius:6px;background:#000 center/cover;display:block}
+#skbar .sbacts{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}#skbar .sbacts .btn{padding:5px 10px;font-size:12px}
+.tbtn.ed,.tbtn.sw{width:34px;height:34px;display:flex;align-items:center;justify-content:center;font:700 17px sans-serif;color:#f0d8a0;background:radial-gradient(#3a2a18,#120c06)}
+.tbtn.ed{right:150px;bottom:124px}.tbtn.sw{right:16px;bottom:148px}`; document.head.appendChild(st); }
+// phone pad: pencil and swap buttons
+TOUCH.renderPad = wrap(TOUCH.renderPad, function (orig, ...a) { const r = orig.apply(this, a); try { const pad = $('#tpad'); if (pad && !pad.querySelector('.ed')) pad.insertAdjacentHTML('beforeend', `<div class="tbtn ed" data-s="#edit" title="Skill buttons">✎</div><div class="tbtn sw" data-s="#swap" title="Swap skill set">⇄</div>`); } catch (e) { } return r; });
+TOUCH.fire = wrap(TOUCH.fire, function (orig, id, repeat, ...a) { if (id === '#edit') { if (!repeat) SKB.open(); return; } if (id === '#swap') { if (!repeat) SKB.swap(); return; } return orig.call(this, id, repeat, ...a); });
+// Skills window: a button that opens the editor (phone and PC); PC key X swaps sets
+UI.renderSkills = wrap(UI.renderSkills, function (orig, ...a) { const r = orig.apply(this, a); try { const el = $('#pSkill'), h2 = el.querySelector('h2'); if (h2 && !el.querySelector('#skbOpen')) { h2.insertAdjacentHTML('afterend', `<div style="display:flex;gap:6px;justify-content:center;margin-bottom:8px"><button class="btn" id="skbOpen">${SKB.tr('Skill buttons')}</button><button class="btn" id="skbSwap">⇄ ${SKB.tr('Swap set')}</button></div>`); el.querySelector('#skbOpen').onclick = () => SKB.open(); el.querySelector('#skbSwap').onclick = () => SKB.swap(); } } catch (e) { } return r; });
+addEventListener('keydown', e => { try { if (e.repeat || inTitle || !G.player || /INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return; if (e.key === 'x' || e.key === 'X') SKB.swap(); else if (e.key === 'Escape' && !$('#skbar').hidden) { SKB.close(); e.stopPropagation(); } } catch (err) { } }, true);
+try { for (const [a, b] of [['Skill buttons', 'Butoane skill'], ['Skill set', 'Setul de skill-uri'], ['Set', 'Setul'], ['Big', 'Mare'], ['Left', 'Stânga'], ['Tap a button above, then the skill it should use.', 'Atinge un buton de sus, apoi skill-ul pe care vrei să-l folosească.'], ['Clear this button', 'Golește butonul'], ['Fill automatically', 'Completează automat'], ['Swap set', 'Schimbă setul']]) LANGX.map.set(a, b); } catch (e) { }
+window.__SKB = SKB;
+// ---- v91: readable windows on phones, and a chat that keeps the keyboard open.
+// 1. Chat: the online window was rebuilt every time the player list arrived (about once a second), which destroyed
+//    the text box under the finger and closed the phone keyboard. While you type, only the chat lines update.
+worldRender = wrap(worldRender, function (orig, ...a) {
+  try { const ae = document.activeElement; if (ae && ae.id === 'wMsg' && document.getElementById('pWorld') && !$('#pWorld').hidden) { READ.pend = true; return; } } catch (e) { }
+  return orig(...a);
+});
+document.addEventListener('focusout', e => { if (e.target && e.target.id === 'wMsg' && READ.pend) { READ.pend = false; setTimeout(() => { try { if (document.activeElement && document.activeElement.id === 'wMsg') return; worldRender(); } catch (er) { } }, 250); } }, true);
+tradeRender = wrap(tradeRender, function (orig, ...a) { try { const ae = document.activeElement; if (ae && ae.id === 'tGold') { READ.pendT = true; return; } } catch (e) { } return orig(...a); });
+document.addEventListener('focusout', e => { if (e.target && e.target.id === 'tGold' && READ.pendT) { READ.pendT = false; setTimeout(() => { try { tradeRender(); } catch (er) { } }, 250); } }, true);
+// 2. Text size. On a phone windows used to shrink until everything fit (down to 44%). Now they stay readable and scroll.
+const READ = { pend: false, pref: lsGet('hollowmarch_text') || 'normal', K: { normal: 0.92, large: 1.08, xl: 1.22 }, MK: { normal: 1, large: 1.12, xl: 1.25 } };
+READ.want = () => { const touch = document.body.classList.contains('touch'); const k = READ.K[READ.pref] || 0.92; return touch ? k : READ.pref === 'normal' ? 0 : k; };
+fitPanel = wrap(fitPanel, function (orig, el) {
+  orig(el);
+  try { const want = READ.want(); if (!want) return; const k0 = +el.dataset.k || 1; if (k0 >= want - 0.001) return;
+    const s = el.style; s.transform = ''; s.columnCount = ''; s.width = ''; el.classList.remove('cols');
+    const A = panelArea(el), w0 = el.offsetWidth; if (!w0) return; const k = Math.max(0.6, Math.min(want, A.w / w0));
+    s.transformOrigin = A.stacked && el.classList.contains('right') ? 'bottom center' : el.classList.contains('right') ? 'top right' : 'top left';
+    if (Math.abs(k - 1) > 0.001) s.transform = `scale(${k})`; s.setProperty('max-height', Math.floor(A.h / k) + 'px', 'important'); s.setProperty('overflow-y', 'auto', 'important'); s.setProperty('overflow-x', 'hidden', 'important'); el.dataset.k = k.toFixed(3); el.classList.add('rd');
+  } catch (e) { }
+});
+fitMenu = wrap(fitMenu, function (orig) {
+  orig();
+  try { const want0 = READ.want(); if (!want0) return; const want = document.body.classList.contains('touch') ? (READ.MK[READ.pref] || 1) : want0; const m = $('#menu'), box = m && m.querySelector('.box'); if (!box || m.hidden) return;
+    const k0 = (/scale\(([\d.]+)\)/.exec(box.style.transform) || [0, 1])[1]; if (+k0 >= want - 0.001) return;
+    box.style.transform = ''; const k = Math.max(0.6, Math.min(want, (VW() - 12) / box.offsetWidth)); box.style.transform = `scale(${k})`; box.style.maxHeight = Math.floor((VH() - 12) / k) + 'px'; box.style.overflowY = 'auto';
+  } catch (e) { }
+});
+READ.apply = () => { try { document.body.dataset.text = READ.pref; fitPanels(); fitMenu(); } catch (e) { } };
+{ const st = document.createElement('style'); st.textContent = `.panel.rd{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
+body.touch .snode .rq,body.touch .eqlbl{font-size:11px}body.touch .sec{font-size:13px}body.touch #help{font-size:14px}body.touch .quest p{font-size:15px}body.touch .kv{font-size:15px}
+body[data-text=large] .party-modal,body[data-text=large] #pLadder,body[data-text=large] #tsheet,body[data-text=large] #skbar{font-size:16px}
+body[data-text=xl] .party-modal,body[data-text=xl] #pLadder,body[data-text=xl] #tsheet,body[data-text=xl] #skbar{font-size:18px}
+body.touch .party-modal .wchat{font-size:15px}body.touch .party-modal input{font-size:16px}
+/* v92: bigger small print on phones (menu, artisan bench, every window) */
+body.touch .panel [style*="font-size:10px"],body.touch .panel [style*="font-size: 10px"],body.touch #menu [style*="font-size:10px"]{font-size:12px!important}
+body.touch .panel [style*="font-size:11px"],body.touch .panel [style*="font-size:12px"],body.touch .panel [style*="font-size:13px"],body.touch .panel [style*="font-size: 11px"],body.touch .panel [style*="font-size: 12px"],body.touch .panel [style*="font-size: 13px"],body.touch #menu [style*="font-size:11px"],body.touch #menu [style*="font-size:12px"],body.touch #menu [style*="font-size:13px"],body.touch .party-modal [style*="font-size:12px"],body.touch .party-modal [style*="font-size:13px"]{font-size:15px!important}
+body.touch .panel .btn{font-size:14px}body.touch .panel p{font-size:15px}
+body.touch #menu .vol,body.touch #menu label.vol{font-size:16px}body.touch #menu .msec .btn{font-size:14px;padding:8px 10px}body.touch #menu .msec h3{font-size:15px}body.touch #menu .btn{font-size:15px}body.touch #menu .vol select{font-size:15px;padding:5px}
+body.touch #menu .vol input[type=checkbox]{flex:0 0 40px!important;width:40px;height:22px;border-radius:11px}body.touch #menu .vol input[type=checkbox]::after{width:16px;height:16px}body.touch #menu .vol input[type=checkbox]:checked::after{left:20px}
+body.touch .party-modal,body.touch #pLadder{font-size:15px}`; document.head.appendChild(st); }
+boot = wrap(boot, async function (orig, data) { const r = await orig(data);
+  try { document.body.dataset.text = READ.pref; const sec = [...document.querySelectorAll('#menu .msec')].find(s => s.querySelector('h3')?.textContent === 'Display' || s.querySelector('h3')?.textContent === 'Afișare');
+    if (sec && !$('#textSel')) { const l = document.createElement('label'); l.className = 'vol'; const tr = s => { try { return LANGX.tr(s); } catch (e) { return s; } };
+      l.innerHTML = `${tr('Text size')}<select id="textSel">${[['normal', 'Normal'], ['large', 'Large'], ['xl', 'Very large']].map(([k, n]) => `<option value="${k}"${READ.pref === k ? ' selected' : ''}>${tr(n)}</option>`).join('')}</select>`; sec.insertBefore(l, sec.children[1] || null);
+      l.querySelector('select').onchange = e => { READ.pref = e.target.value; lsSet('hollowmarch_text', READ.pref); READ.apply(); }; } } catch (e) { console.warn('textsize', e); }
+  return r; });
+try { for (const [a, b] of [['Text size', 'Mărimea textului'], ['Large', 'Mare'], ['Very large', 'Foarte mare']]) LANGX.map.set(a, b); } catch (e) { }
+READ.wr = () => worldRender(); window.__READ = READ;
+// ---- v93: anticipated problems on phones and PCs, each with a fix.
+const GUARD = { simErr: 0, simBad: 0, saveWarn: 0, lost: false };
+const gtr = s => { try { return LANGX.tr(s); } catch (e) { return s; } };
+// 1. One frame that throws no longer freezes the picture: the error is logged and the next frame runs normally.
+simStep = wrap(simStep, function (orig, dt) {
+  try { const r = orig(dt); GUARD.simBad = 0; return r; }
+  catch (e) { GUARD.simErr++; GUARD.simBad++; try { ERRLOG.add('frame: ' + e.message, e.stack); } catch (er) { }
+    if (GUARD.simBad === 180) { try { saveGame(); } catch (er) { } GUARD.banner(gtr('Something went wrong. Your game is saved.'), gtr('Reload'), () => location.reload()); } }
+});
+// 2. Graphics lost (phones do this after a call, a long background or low memory): save, wait, then restore or offer a reload.
+GUARD.banner = function (msg, btn, fn) {
+  let b = $('#guardBar'); if (!b) { b = document.createElement('div'); b.id = 'guardBar'; document.body.appendChild(b); }
+  b.innerHTML = `<span>${esc(msg)}</span>${btn ? `<button class="btn">${esc(btn)}</button>` : ''}`; b.hidden = false;
+  const k = b.querySelector('button'); if (k) k.onclick = () => { b.hidden = true; fn && fn(); };
+};
+GUARD.unbanner = () => { const b = $('#guardBar'); if (b) b.hidden = true; };
+GUARD.hookGL = function () {
+  const cv = renderer && renderer.domElement; if (!cv || cv._guard) return; cv._guard = true;
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); GUARD.lost = true; try { if (G.player && !inTitle) saveGame(); } catch (er) { }
+    GUARD.banner(gtr('Graphics paused by the phone. Restoring…'));
+    setTimeout(() => { if (GUARD.lost) GUARD.banner(gtr('The graphics did not come back. Your game is saved.'), gtr('Reload'), () => location.reload()); }, 4000); }, false);
+  cv.addEventListener('webglcontextrestored', () => { GUARD.lost = false; GUARD.unbanner(); try { GFX && GFX.frame; } catch (e) { } }, false);
+};
+// 3. Saving: if the browser storage is full, make room (old logs, caches) and try again; warn once if it still fails.
+saveGame = wrap(saveGame, function (orig, ...a) {
+  const r = orig(...a);
+  try { if (!G.player || inTitle || G.player.hcDead) return r; const want = hotData && hotData.save; if (!want || lsGet(SAVE_KEY) === want) return r;
+    for (const k of ['hollowmarch_errlog', 'hollowmarch_riftboard', 'hollowmarch_board_cache', 'hollowmarch_ladder_cache']) lsDel(k);
+    if (!lsSet(SAVE_KEY, want) && G.time - GUARD.saveWarn > 120) { GUARD.saveWarn = G.time || 1; toast(gtr('The phone storage is full, so the game could not save here. Sign in with Google to keep a cloud save.'), '#d2423a'); }
+  } catch (e) { }
+  return r;
+});
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(ok => { if (!ok) navigator.storage.persist().catch(() => { }); }).catch(() => { }); } catch (e) { }
+// 4. Back from the background: sound resumes, a stuck joystick or held button is released, the screen size is rechecked.
+GUARD.wake = function () {
+  try { if (AudioSys.ctx && AudioSys.ctx.state !== 'running') AudioSys.ctx.resume().catch(() => { }); } catch (e) { }
+  try { dispatchEvent(new Event('resize')); } catch (e) { }
+};
+GUARD.release = function () {
+  try { if (TOUCH.joy) { TOUCH.joy = null; const j = $('#tjoy'); if (j && j.firstChild) j.firstChild.style.transform = ''; } const p = G.player; if (p && p.cmd && p.cmd.joy) p.cmd = null; for (const k in TOUCH.held) delete TOUCH.held[k]; } catch (e) { }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) { GUARD.release(); try { if (G.player && !inTitle) saveGame(); } catch (e) { } } else setTimeout(GUARD.wake, 200); });
+addEventListener('blur', GUARD.release); addEventListener('pageshow', () => setTimeout(GUARD.wake, 200));
+for (const t of ['touchend', 'mousedown', 'keydown']) addEventListener(t, () => { try { if (AudioSys.ctx && AudioSys.ctx.state === 'suspended') AudioSys.ctx.resume().catch(() => { }); } catch (e) { } }, { capture: true, passive: true });
+// phones report the old size right after turning; check again a moment later
+addEventListener('orientationchange', () => { for (const ms of [150, 500, 1000]) setTimeout(() => { try { dispatchEvent(new Event('resize')); } catch (e) { } }, ms); });
+try { if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (!document.activeElement || !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) dispatchEvent(new Event('resize')); }); } catch (e) { }
+// 5. Phone gestures that break play: pinch or double-tap zoom, pull-to-refresh, the long-press menu, text selection.
+document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+document.addEventListener('dblclick', e => { if (!e.target.closest || !e.target.closest('input,textarea,select')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1 && !(e.target.closest && e.target.closest('.panel,#menu,.party-modal'))) e.preventDefault(); }, { passive: false });
+{ const st = document.createElement('style'); st.textContent = `html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#guardBar{position:fixed;left:50%;top:calc(46px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:200;display:flex;gap:10px;align-items:center;max-width:calc(100% - 24px);background:rgba(20,8,6,.95);border:1px solid #a0402a;border-radius:6px;padding:8px 12px;font:600 15px 'Alegreya Sans',sans-serif;color:#ffd8c0;box-shadow:0 6px 20px rgba(0,0,0,.7)}
+#guardBar .btn{padding:6px 12px;white-space:nowrap}`; document.head.appendChild(st); }
+// 6. Internet drops: say so once, the game keeps going offline and the cloud save catches up later.
+addEventListener('offline', () => { try { if (G.player && !inTitle) toast(gtr('No internet. You keep playing; the cloud save will catch up.'), '#d2a24a'); } catch (e) { } });
+addEventListener('online', () => { try { if (G.player && !inTitle) toast(gtr('Back online.'), '#9be39d'); } catch (e) { } });
+// 7. A hero stuck "busy" (the timer that should count down did not move) is freed after 3 seconds.
+simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); const p = G.player; try { if (p && !p.dead && p.busy > 0 && p.busy === p._lastBusy && !G.paused) { p._busyT = (p._busyT || 0) + dt; if (p._busyT > 3) { p.busy = 0; p.spin = null; p._busyT = 0; if (p.anim) p.anim.state = 'idle'; } } else if (p) p._busyT = 0; if (p) p._lastBusy = p.busy; } catch (e) { } return r; });
+boot = wrap(boot, async function (orig, data) { const r = await orig(data); try { GUARD.hookGL(); } catch (e) { } return r; });
+try { for (const [a, b] of [['Something went wrong. Your game is saved.', 'Ceva n-a mers bine. Jocul tău e salvat.'], ['Reload', 'Reîncarcă'], ['Graphics paused by the phone. Restoring…', 'Telefonul a oprit grafica. Se reface…'], ['The graphics did not come back. Your game is saved.', 'Grafica nu a revenit. Jocul tău e salvat.'], ['The phone storage is full, so the game could not save here. Sign in with Google to keep a cloud save.', 'Memoria telefonului e plină, jocul nu s-a putut salva aici. Conectează-te cu Google ca să ai salvarea în cloud.'], ['No internet. You keep playing; the cloud save will catch up.', 'Fără internet. Joci mai departe; salvarea în cloud se face când revine.'], ['Back online.', 'Internetul a revenit.']]) LANGX.map.set(a, b); } catch (e) { }
+window.__GUARD = GUARD;
+// ---- v94: a cooldown on healing draughts (mana draughts stay free), and cooldowns drawn on every button.
+const CDV = { POT: 4 };
+CDV.tr = s => { try { return LANGX.tr(s); } catch (e) { return s; } };
+CDV.isLife = it => { const B = it && BASES[it.base]; return !!(B && (B.heal > 0 || B.rejuv)); };
+CDV.potLeft = () => Math.max(0, ((G.player && G.player.potCd) || 0) - G.time);
+CDV.warn = () => { const p = G.player; if (!p._pcT || G.time - p._pcT > 0.8) { p._pcT = G.time; toast(CDV.tr('Healing draught ready in') + ' ' + CDV.potLeft().toFixed(1) + 's', '#d2423a'); AudioSys.play('error', 0.4); } };
+drinkBelt = wrap(drinkBelt, function (orig, i, ...a) {
+  const p = G.player, s = p && p.belt[i]; if (s && s.length && CDV.isLife(s[0]) && CDV.potLeft() > 0) { CDV.warn(); return; }
+  return orig(i, ...a);
+});
+drinkPotion = wrap(drinkPotion, function (orig, it, ...a) {
+  const p = G.player; if (CDV.isLife(it)) { if (CDV.potLeft() > 0) { try { if (!p.inv.autoAdd(it)) spawnLoot(it, p.x, p.z, 0, 0.3); } catch (e) { } UI.dirty = true; CDV.warn(); return; } p.potCd = G.time + CDV.POT; }
+  return orig(it, ...a);
+});
+// how long until a skill can be used again (0 = ready)
+CDV.skillLeft = function (p, id) { if (!id) return [0, 1]; if (id === 'nightofgraves') return [Math.max(0, (p.ultCD || 0) - G.time), 45]; try { if (typeof ULTS !== 'undefined' && ULTS[id]) return [Math.max(0, ((p.ultCDs || {})[id] || 0) - G.time), 45]; } catch (e) { } return [0, 1]; };
+CDV.paint = function (el, left, max) {
+  if (!el) return; if (left <= 0.05) { if (el._cd) { el._cd = 0; el.classList.remove('cdw'); el.removeAttribute('data-cd'); } return; }
+  el._cd = 1; el.classList.add('cdw'); el.style.setProperty('--cd', Math.min(100, left / max * 100).toFixed(1) + '%'); const t = left >= 10 ? Math.ceil(left) + '' : left.toFixed(1); if (el.dataset.cd !== t) el.dataset.cd = t;
+};
+CDV.tick = function () {
+  const p = G.player; if (!p || inTitle) return;
+  for (const b of document.querySelectorAll('#tpad .tbtn[data-s]')) { const id = b.dataset.s; if (id === '#pot') CDV.paint(b, CDV.potLeft(), CDV.POT); else if (id[0] !== '#') { const [l, m] = CDV.skillLeft(p, id); CDV.paint(b, l, m); } }
+  for (const s of ['L', 'R']) { const [l, m] = CDV.skillLeft(p, p.binds[s]); CDV.paint($(s === 'L' ? '#skL' : '#skR'), l, m); }
+  document.querySelectorAll('#belt .bslot').forEach((b, i) => { const sl = p.belt[i]; CDV.paint(b, sl && sl.length && CDV.isLife(sl[0]) ? CDV.potLeft() : 0, CDV.POT); });
+};
+{ let t = 0; simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); try { if ((t += dt) > 0.1) { t = 0; CDV.tick(); } } catch (e) { } return r; }); }
+{ const st = document.createElement('style'); st.textContent = `.cdw::after{content:attr(data-cd);position:absolute;inset:0;border-radius:inherit;display:flex;align-items:center;justify-content:center;font:700 15px Cinzel,serif;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;background:conic-gradient(rgba(0,0,0,.68) var(--cd),rgba(0,0,0,0) 0);pointer-events:none;z-index:2}
+.tbtn.big.cdw::after{font-size:22px}.bslot.cdw::after{font-size:13px}`; document.head.appendChild(st); }
+try { for (const [a, b] of [['Healing draught ready in', 'Poțiunea de viață e gata în']]) LANGX.map.set(a, b); } catch (e) { }
+window.__CDV = CDV;
+// ---- v95: skill mastery, stash search, new elite affixes, daily rift, class leaderboard, harder uber bosses
+const MORE = {}; const mtr = s => { try { return LANGX.tr(s); } catch (e) { return s; } };
+// 1. Skill mastery: every point in a skill adds more damage than the last, so a skill you invest in stays strong on high Torment.
+//    Level 1 x1, level 10 x1.43, level 20 x2.29 (only the hero's own spells and attacks, not minions).
+MORE.mastery = L => L > 1 ? 1 + 0.03 * (L - 1) + 0.002 * (L - 1) * (L - 1) : 1;
+MORE.cur = null;
+castSkillEffect = wrap(castSkillEffect, function (orig, p, id, ...a) { const was = MORE.cur; if (p === G.player) MORE.cur = id; try { return orig(p, id, ...a); } finally { MORE.cur = was; } });
+MORE.scale = (pkt, k) => { const o = { ...pkt, _skk: 1 }; for (const f of ['phys', 'fire', 'cold', 'light', 'magic', 'pois']) if (o[f]) o[f] *= k; return o; };
+spawnProjectile = wrap(spawnProjectile, function (orig, o, ...a) {
+  try { const p = G.player; if (o && o.owner === p && MORE.cur && o.pkt && !o.pkt._skk) { const k = MORE.mastery(skillLvl(p, MORE.cur)); if (k > 1) o = { ...o, pkt: MORE.scale(o.pkt, k) }; } } catch (e) { }
+  return orig(o, ...a);
+});
+damageMonster = wrap(damageMonster, function (orig, m, pkt, src, ...a) {
+  try { const p = G.player; if (src === p && pkt && !pkt._skk && MORE.cur && MORE.cur !== 'attack') { const k = MORE.mastery(skillLvl(p, MORE.cur)); if (k > 1) pkt = MORE.scale(pkt, k); } } catch (e) { }
+  return orig(m, pkt, src, ...a);
+});
+// skill tooltip line
+skillTipHTML = wrap(skillTipHTML, function (orig, id, ...a) { let h = orig(id, ...a); try { const p = G.player, S = SKILLS[id]; if (p && S && S.type === 'active' && id !== 'attack' && p.skills[id]) h += `<div style="color:#ffb060;margin-top:4px">${mtr('Mastery')}: +${Math.round((MORE.mastery(skillLvl(p, id)) - 1) * 100)}% ${mtr('damage')}</div>`; } catch (e) { } return h; });
+
+// 2. Stash and bag search: type a word, everything that does not match fades.
+MORE.q = ''; MORE.match = (it, q) => { if (!q) return true; q = q.toLowerCase(); let t = ''; try { t = (itemName(it) + ' ' + it.rarity + ' ' + mtr(it.rarity) + ' ' + (BASES[it.base].slot || '') + ' ' + mtr(itemName(it))).toLowerCase(); } catch (e) { } return t.includes(q); };
+MORE.applyQ = el => { const p = G.player; if (!el) return; el.querySelectorAll('.grid').forEach(g => { const kind = g.dataset.grid, grid = kind === 'stash' ? p.stash : kind === 'inv' ? p.inv : null; if (!grid) return; g.querySelectorAll('.it').forEach(d => { const e = grid.items[+d.dataset.i]; d.classList.toggle('qdim', !!(e && MORE.q && !MORE.match(e.it, MORE.q))); }); }); };
+MORE.searchBox = el => { if (!el || el.querySelector('.qsearch')) return; const g = el.querySelector('.grid'); if (!g) return; const i = document.createElement('input'); i.className = 'qsearch'; i.placeholder = mtr('Search items…'); i.value = MORE.q; i.setAttribute('autocomplete', 'off');
+  i.addEventListener('input', () => { MORE.q = i.value.trim(); MORE.applyQ($('#pStash')); MORE.applyQ($('#pInv')); }); for (const t of ['mousedown', 'touchstart', 'keydown', 'click']) i.addEventListener(t, e => e.stopPropagation(), { passive: true }); g.parentNode.insertBefore(i, g); };
+UI.renderStash = wrap(UI.renderStash, function (orig, ...a) { const ae = document.activeElement; const r = orig.apply(this, a); try { const el = $('#pStash'); MORE.searchBox(el); MORE.applyQ(el); MORE.applyQ($('#pInv')); if (ae && ae.classList && ae.classList.contains('qsearch')) { const n = el.querySelector('.qsearch'); n && n.focus(); } } catch (e) { } return r; });
+UI.renderInv = wrap(UI.renderInv, function (orig, ...a) { const r = orig.apply(this, a); try { MORE.applyQ($('#pInv')); } catch (e) { } return r; });
+UI.close = wrap(UI.close, function (orig, k, ...a) { if (k === 'stash') { MORE.q = ''; } return orig.call(this, k, ...a); });
+
+// 3. Three new elite affixes
+Object.assign(CHAMP_MODS, {
+  gravewell: { name: 'Gravewell', desc: 'drags you towards it' },
+  mirrorhide: { name: 'Mirrorhide', desc: 'turns part of your blows back at you' },
+  shadebrand: { name: 'Shadebrand', desc: 'brands the ground under your feet' },
+});
+for (const k of ['gravewell', 'shadebrand']) if (!EMODS.includes(k)) EMODS.push(k);
+eliteTick = wrap(eliteTick, function (orig, m, dt) {
+  const r = orig(m, dt);
+  try { const p = G.player; if (m.dead || m.ally || m.state === 'idle' || p.dead || (m.status.stun || 0) > 0) return r; const d = Math.hypot(p.x - m.x, p.z - m.z), zone = G.zone;
+    for (const md of m.mods) { if (md !== 'gravewell' && md !== 'shadebrand') continue; const k = '__' + md; m[k] = (m[k] ?? rnd(2, 4)) - dt; if (m[k] > 0) continue;
+      if (md === 'gravewell') { if (d < 3 || d > 11) { m[k] = 0.5; continue; } m[k] = rnd(6, 8); FX.ring(m.x, m.z, 0x6a3aff, 3, 0.6); FX.add.emit(m.x, 1.2, m.z, 0, 0, 0, 0x8a5aff, 1.2, 0.5);
+        later(0.7, () => { if (G.zone !== zone || m.dead || p.dead) return; const dd = Math.hypot(p.x - m.x, p.z - m.z) || 1; if (dd > 12) return; const pull = Math.min(dd - 1.6, 4.5), dx = (m.x - p.x) / dd, dz = (m.z - p.z) / dd; for (let i = 0; i < 9; i++) moveCircle(p, dx * pull / 9, dz * pull / 9); FX.burst(p.x, 1, p.z, 0x8a5aff, 20, 3, { size: 0.3 }); AudioSys.play('tele', 0.5, p.x, p.z); p.cmd = null; }); }
+      else { if (d > 12) { m[k] = 0.6; continue; } m[k] = rnd(5, 7); const x = p.x, z = p.z, dmg = Math.round(irnd(m.dmg[0], m.dmg[1]) * 0.9) + m.lvl;
+        FX.telegraph(x, z, 2.2, 1.3, 0x7a2aaa, () => { if (G.zone !== zone || m.dead) return; FX.burst(x, 0.4, z, 0xb070ff, 60, 6, { size: 0.45 }); FX.ring(x, z, 0x7a2aaa, 2.2, 0.4); AudioSys.play('hex', 0.6, x, z); if (Math.hypot(p.x - x, p.z - z) < 2.2) damagePlayer({ magic: dmg }, m); }); } }
+  } catch (e) { }
+  return r;
+});
+damageMonster = wrap(damageMonster, function (orig, m, pkt, src, ...a) {
+  const r = orig(m, pkt, src, ...a);
+  try { const p = G.player; if (r > 0 && src === p && m.mods && m.mods.includes('mirrorhide') && !p.dead && (!m._mhT || G.time - m._mhT > 0.5)) { m._mhT = G.time; const v = Math.max(1, Math.round(Math.min(r * 0.1, p.S.maxLife * 0.04))); damagePlayer({ magic: v }, null); FX.burst(p.x, 1.4, p.z, 0xcfe8ff, 8, 2, { size: 0.25 }); } } catch (e) { }
+  return r;
+});
+
+// 4. Daily rift: new rules every day, a set or unique item, a Rift Key and gold.
+const dayId = () => Math.floor(Date.now() / 86400000);
+MORE.daily = p => { const d = dayId(), r = weekRng(d * 7919 + 13), mk = Object.keys(RIFT_MODS), mods = []; while (mods.length < 2) { const k = mk[Math.floor(r() * mk.length)]; if (!mods.includes(k)) mods.push(k); } const th = Object.keys(RIFT_THEMES); return { d, mods, theme: th[Math.floor(r() * th.length)], tier: clamp((p.riftMax || 1) + Math.floor(r() * 2), 1, 30) }; };
+MORE.dailyDone = p => (p.quests['daily#'] || 0) === dayId();
+MORE.startDaily = () => { const p = G.player, S = MORE.daily(p); UI.close && UI.close('way'); startRift(S.tier, { mods: S.mods, theme: S.theme }); if (G.rift) { G.rift.daily = S.d; ZONES.rift.sub = mtr('Daily rift') + ' · ' + ZONES.rift.sub; } };
+killMonster = wrap(killMonster, function (orig, m, src) {
+  const was = !m.dead; const r = orig(m, src);
+  try { const p = G.player; if (was && m.tag === 'guardian' && G.rift && G.rift.daily === dayId() && !MORE.dailyDone(p)) { p.quests['daily#'] = dayId(); p.quests['dailyN#'] = (p.quests['dailyN#'] || 0) + 1; const lvl = Math.max(m.lvl, p.level), zone = G.zone;
+      [genGear(lvl + 1, 300, chance(0.5) ? 'set' : 'unique'), genGear(lvl + 1, 250, 'rare')].forEach((it, i) => later(0.5 + i * 0.15, () => { if (G.zone === zone && it) spawnLoot(it, m.x, m.z, 0, 2.5); }));
+      spawnLoot(null, m.x, m.z, Math.round(lvl * irnd(60, 100)), 2.5); p.riftKeys = (p.riftKeys || 0) + 1; later(1.2, () => toast(mtr('Daily rift complete! +1 Rift Key and a reward. A new one opens tomorrow.'), '#d070ff')); AudioSys.play('quest'); saveGame(); } } catch (e) { console.warn('daily', e); }
+  return r;
+});
+UI.renderRift = wrap(UI.renderRift, function (orig, ...a) {
+  orig.apply(this, a); try { const p = G.player, el = $('#pWay'); if (!el) return; const S = MORE.daily(p), done = MORE.dailyDone(p), Tm = RIFT_THEMES[S.theme], left = 24 - ((Date.now() / 3600000) % 24);
+    const box = document.createElement('div'); box.className = 'egbox'; box.innerHTML = `<h3>${mtr('Daily rift')}</h3><div class="egsub">Tier ${S.tier}${Tm ? ' · ' + esc(Tm.name) : ''} · ${S.mods.map(k => RIFT_MODS[k].name).join(', ')}</div><div class="egsub">${mtr('Seal it for a set or unique item, a rare, gold and 1 Rift Key. No key needed.')} ${mtr('Resets in')} ${Math.floor(left)}h ${Math.floor((left % 1) * 60)}m.</div><button class="btn" id="bDaily"${done ? ' disabled' : ''}>${done ? mtr('Completed today ✓') : mtr('Enter the daily rift')}</button>`;
+    const wk = el.querySelector('.egbox'); if (wk) el.insertBefore(box, wk); else el.appendChild(box); const b = box.querySelector('#bDaily'); if (b && !done) b.onclick = () => { this.close('way'); MORE.startDaily(); };
+    if (typeof fitPanel === 'function') try { fitPanel(el); } catch (e) { } } catch (e) { console.warn('daily ui', e); }
+});
+
+// 5. Leaderboard by class
+LADDER.render = wrap(LADDER.render, function (orig, ...a) { orig.apply(this, a); try { const el = $('#pLadder'); if (!el || el.hidden) return; const head = el.querySelector('.lhead'); if (!head || el.querySelector('.lcls')) return;
+  const bar = document.createElement('div'); bar.className = 'lcls'; const list = [['', mtr('All')], ...Object.keys(CLASSES).map(k => [CLASSES[k].name, CLASSES[k].name])];
+  bar.innerHTML = list.map(([v, n]) => `<button class="btn${(this.cls || '') === v ? ' on' : ''}" data-c="${esc(v)}">${esc(n)}</button>`).join(''); head.after(bar);
+  bar.querySelectorAll('button').forEach(b => b.onclick = () => { this.cls = b.dataset.c || ''; AudioSys.play('click'); this.render(); }); } catch (e) { } });
+
+// 6. Uber bosses: three phases (at 70% and 35% they call guards, turn aside harm for 3 seconds and fight faster) and a guaranteed Ancient.
+updateMonster = wrap(updateMonster, function (orig, m, dt) {
+  const r = orig(m, dt);
+  try { if (m.uber && !m.dead && G.zone) { const hp = m.life / m.maxLife, ph = m._uph || 1;
+      if ((ph === 1 && hp < 0.7) || (ph === 2 && hp < 0.35)) { m._uph = ph + 1; m.immune = true; later(3, () => { m.immune = false; }); m.spd *= 1.15; m.dmg = m.dmg.map(v => Math.round(v * 1.15)); const U = UBERS[m.uber], zone = G.zone;
+        FX.ring(m.x, m.z, U.col, 7, 1); FX.burst(m.x, 2, m.z, U.col, 120, 6, { size: 0.5 }); AudioSys.play('roar'); G.shake = 0.5; toast(`${U.short}: ${mtr(ph === 1 ? 'the second phase begins!' : 'the final phase begins!')}`, '#ff6a3a');
+        const kinds = (RIFT_THEMES[G.rift && G.rift.theme] || {}).kinds || ['gravebound', 'wraith', 'hexer']; for (let i = 0; i < 3 + ph; i++) { const a = i / (3 + ph) * TAU, X = m.x + Math.cos(a) * 4, Z = m.z + Math.sin(a) * 4; if (!circleFree(X, Z, 0.5)) continue; const g = spawnMonster(zone, pick(kinds), X, Z, m.lvl - 2, { champ: true, mods: [pick(Object.keys(CHAMP_MODS))] }); g.state = 'chase'; g.aggro = 40; } } } } catch (e) { }
+  return r;
+});
+killMonster = wrap(killMonster, function (orig, m, src) { const was = !m.dead; const r = orig(m, src); try { if (was && m.uber) { const it = makeEndgameUnique(m.lvl, 0.3); if (it && !it.tier) applyTier(it, chance(0.15) ? 'primal' : 'ancient'); const zone = G.zone; later(1.4, () => { if (G.zone === zone && it) spawnLoot(it, m.x, m.z, 0, 2.5); }); } } catch (e) { } return r; });
+
+{ const st = document.createElement('style'); st.textContent = `.it.qdim{opacity:.18;filter:grayscale(1)}.qsearch{display:block;width:100%;margin:0 0 6px;padding:6px 8px;background:#0d0a07;border:1px solid #5a4630;color:var(--ink);font:15px 'Alegreya Sans',sans-serif;border-radius:4px}
+.lcls{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:4px 0 6px}.lcls .btn{padding:4px 8px;font-size:12px}.lcls .btn.on{border-color:var(--gold);color:var(--gold)}`; document.head.appendChild(st); }
+try { for (const [a, b] of [['Mastery', 'Măiestrie'], ['damage', 'damage'], ['Search items…', 'Caută iteme…'], ['Daily rift', 'Rift zilnic'], ['Seal it for a set or unique item, a rare, gold and 1 Rift Key. No key needed.', 'Închide-l pentru un item de set sau unic, un rar, aur și o cheie de rift. Nu trebuie cheie.'], ['Resets in', 'Se resetează în'], ['Completed today ✓', 'Terminat azi ✓'], ['Enter the daily rift', 'Intră în riftul zilnic'], ['Daily rift complete! +1 Rift Key and a reward. A new one opens tomorrow.', 'Riftul zilnic e gata! +1 cheie de rift și o recompensă. Mâine se deschide altul.'], ['All', 'Toți'], ['the second phase begins!', 'începe faza a doua!'], ['the final phase begins!', 'începe faza finală!']]) LANGX.map.set(a, b); } catch (e) { }
+window.__MORE = MORE;
+// ---- v96: Romanian skill descriptions and names. The numbers come from the English text, in the same order.
+const SKRO = {
+attack: 'Lovește cu arma sau trage o săgeată cu arcul.',
+portal: 'Citește un Rift Scroll ca să deschizi o poartă înapoi spre Cinderwatch.',
+cleave: 'O lovitură brutală cu arma: +{0}% damage și +{1}% precizie.',
+tempest: 'Te rotești spre un punct și lovești de mai multe ori fiecare dușman din apropiere cu {0}% din damage-ul armei.',
+warhymn: 'Strigi un imn al Gardienilor de Jar: +{0}% viață și mană maximă timp de {1} secunde, și pentru aliați.',
+ironskin: 'Pasiv: +{0}% apărare și +{1}% la toate rezistențele.',
+blademastery: 'Pasiv: +{0}% damage cu arma și +{1}% precizie.',
+unbroken: 'Pasiv: +{0}% viață maximă și {1} viață regenerată pe secundă.',
+cinder: 'Arunci un glob care explodează în {0}-{1} damage de foc pe o rază mică.',
+pyrelore: 'Pasiv: +{0}% damage pentru vrăjile de foc.',
+rime: 'Un inel de gheață pornește în jurul tău cu {0}-{1} damage de gheață și încetinește dușmanii {2}s (la jumătate de viteză).',
+winterheart: 'Pasiv: +{0}% damage de gheață și +{1}s durata încetinirii.',
+wellspring: 'Pasiv: +{0}% regenerare de mană și +{1}% mană maximă.',
+veilstep: 'Treci prin văl și apari instant la cursor.',
+marrowlance: 'Tragi o lance de os care străpunge toți dușmanii de pe linie cu {0}-{1} damage magic.',
+osseinmastery: 'Pasiv: +{0}% damage pentru vrăjile de os.',
+gravecall: 'Ridici din pământ, la cursor, o echipă de {0} schelete mici și rapide, fără să ai nevoie de cadavru (un cadavru acolo mai adaugă unul). Aleargă la orice dușman văd și lovesc repede, dar slab. Maxim {1} schelete (cu Grave Lore, cel mult {2}). Rămân cu tine până le omoară dușmanii; dacă echipa e completă, vraja o vindecă.',
+gravelore: 'Pasiv: slujitorii primesc +{0}% viață și +{1} damage; +{2} schelet la fiecare {3} niveluri.',
+hexrot: 'Blestemi dușmanii pe o rază de {0} metri timp de {1}s. Cei blestemați primesc +{2}% damage fizic.',
+dreadlore: 'Pasiv: raza blestemelor +{0}%. Dușmanii blestemați pierd {1}% din rezistențe și {2}% din apărare.',
+shatter: 'Înfigi arma în pământ. Fiecare dușman pe o rază de {0} metri primește {1}% din damage-ul armei și e amețit {2}s.',
+dreadroar: 'Un răcnet care sperie dușmanii pe o rază de {0} metri timp de {1}s: fac cu {2}% mai puțin damage și pierd {3}% apărare.',
+bloodrage: 'Consumi {0}% din viața actuală și intri în furie {1}s: +{2}% damage cu arma, +{3}% viteză de atac și +{4}% viață furată.',
+emberrain: 'Chemi cinci valuri de jar care cad pe un cerc de {0} metri. Fiecare val arde dușmanii cu {1}-{2} damage de foc.',
+glacial: 'Tragi trei cioburi de gheață care străpung, cu {0}-{1} damage de gheață fiecare, și încetinesc {2}s.',
+arclattice: 'Fulgerul sare de la un dușman la altul și lovește până la {0} ținte cu {1}-{2} damage de fulger.',
+corpseburst: 'Detonezi un cadavru de lângă cursor. Dușmanii pe o rază de {0} metri primesc {1}-{2}% din viața cadavrului, jumătate damage fizic, jumătate foc.',
+gravegolem: 'Legi pământ de mormânt într-un golem cu {0} viață, care lovește cu {1}-{2} și atrage dușmanii spre el. Un singur golem odată.',
+withering: 'Blestemi dușmanii pe o rază de {0} metri timp de {1}s. Cei ofiliți se mișcă și atacă cu {2}% mai încet, fac cu {3}% mai puțin damage și pierd {4} viață pe secundă.',
+tidelance: 'Arunci o lance de apă sărată care străpunge toți dușmanii de pe linie cu {0}-{1} damage de maree (jumătate fizic, jumătate gheață) și îi împinge înapoi.',
+surgewave: 'Un zid de apă se năpustește înainte într-un con larg, cu {0}-{1} damage de maree, încetinind și aruncând dușmanii departe.',
+maelstrom: 'Deschizi un vârtej pentru {0} secunde. Trage dușmanii spre centru și face de zece ori {1}-{2} damage de maree.',
+drowningcurse: 'Marchezi dușmanii pe o rază de {0} metri timp de {1}s. Cei marcați sunt încetiniți și primesc +{2}% damage din orice sursă.',
+brinehide: 'Pasiv: +{0}% apărare și +{1}% la toate rezistențele.',
+leviathanform: 'Devii leviatan pentru {0}s: +{1}% viață, +{2}% damage cu arma, +{3}% viteză de atac, +{4}% apărare, iar fiecare lovitură stropește {5}% din damage ca gheață pe dușmanii din jur.',
+tidemastery: 'Pasiv: +{0}% damage pentru skill-urile de maree.',
+riptidestep: 'Țâșnești până la {0} metri spre țintă. Dușmanii prin care treci primesc {1}-{2} damage de maree și sunt aruncați lateral.',
+deepcall: 'Chemi un Deepspawn cu {0} viață, care lovește cu {1}-{2} și fură viața a ce lovește. Doar unul odată.',
+ossuaryward: 'Te învelești în oase care se rotesc în jurul tău {0}s. Absorb următorul damage de {1} (mai mult cu bonusuri la damage de os).',
+marrowrot: 'Pasiv: Marrow Lance și Corpse Burst lasă putreziciune care face {0} damage de otravă în {1} secunde.',
+ribcage: 'Ridici o cușcă de coaste în jurul dușmanilor pe o rază de {0} metri de cursor. Nu se pot mișca și nu pot ataca {1}s (boșii de trei ori mai puțin).',
+gravechanter: 'Ridici la cursor un schelet incantator, fără cadavru. Aruncă de la distanță foc, gheață sau putreziciune cu {0}-{1} damage. Maxim {2} incantatori.',
+golemforge: 'Pasiv: alegi materialul golemului în fereastra Skills. Os: loviturile lui stropesc {0}% pe dușmanii din jur. Sânge: se vindecă pe el și pe tine cu {1}% din damage-ul lui. Fier: apărare dublă și întoarce {2}% din damage-ul corp la corp.',
+borrowedgrave: 'Ridici un dușman ucis (și campioni, niciodată boși) să lupte pentru tine {0}s, cu {1}% din viața lui și {2}% din damage. {3} odată, {4} de la nivelul {5}.',
+hexdread: 'Blestemi dușmanii pe o rază de {0} metri. Fug îngroziți {1}s (dușmanii unici jumătate, boșii nu sunt afectați).',
+hexleech: 'Blestemi dușmanii pe o rază de {0} metri timp de {1}s. Orice lovitură asupra lor, a ta sau a slujitorilor, vindecă atacatorul cu {2}% din damage.',
+nightofgraves: 'Ultimate, reîncărcare {0}s. Mâini de schelet ies din pământ în jurul tău timp de {1} secunde, într-un inel de {2} metri, cu {3}-{4} damage fizic și magic pe val, și țin dușmanii pe loc.',
+skyfall: 'Sari până la {0} metri și cazi cu putere. Dușmanii pe o rază de {1} metri de locul aterizării primesc {2}% din damage-ul armei și sunt aruncați înapoi.',
+rendingedge: 'Pasiv: loviturile cu arma deschid răni care sângerează {0}% din damage-ul fizic în {1} secunde.',
+earthsplitter: 'Despici pământul pe o linie de {0} metri. Crăpătura erupe în lanț cu {1}% din damage-ul armei și amețește {2}s.',
+rallybanner: 'Înfigi un steag de război pentru {0}s. Tu și aliații pe o rază de {1} metri faceți +{2}% damage și regenerați {3} viață pe secundă.',
+oathguard: 'Pasiv: primești cu {0}% mai puțin damage, iar atacatorii corp la corp primesc înapoi {1}% din lovitură.',
+ironchallenge: 'Strigi o provocare: dușmanii pe o rază de {0} metri sunt trași spre tine, iar {1}s primești cu {2}% mai puțin damage.',
+executioner: 'Pasiv: +{0}% damage dușmanilor sub {1}% viață. Fiecare dușman ucis îți reface {2}% din viață.',
+bladeflurry: 'Dezlănțui {0} lovituri fulgerătoare asupra dușmanilor pe o rază de {1} metri de țintă, fiecare cu {2}% din damage-ul armei.',
+emberavatar: 'Ultimate, reîncărcare {0}s. Arzi ca un jar viu timp de {1}s: +{2}% damage, primești cu {3}% mai puțin damage, iar o aură de foc arde dușmanii pe o rază de {4} metri cu {5} pe secundă.',
+flamewall: 'Ridici un zid de foc de {0} metri peste țintă pentru {1}s. Dușmanii din el ard cu {2} damage de foc pe secundă.',
+kindling: 'Pasiv: vrăjile de foc aprind dușmanii, care ard {0}% din lovitură în {1} secunde.',
+meteor: 'După o clipă, un meteor lovește ținta cu {0}-{1} damage de foc pe {2} metri și lasă pământul în flăcări {3}s.',
+rimeguard: 'Armură de gheață pentru {0}s: +{1}% apărare, iar dușmanii care te lovesc corp la corp sunt încetiniți și primesc {2} damage de gheață.',
+shatterpoint: 'Pasiv: dușmanii încetiniți primesc +{0}% damage de la tine. Un dușman încetinit care moare se sparge în cioburi cu {1} damage de gheață în jur.',
+blizzard: 'Chemi un viscol pe un cerc de {0} metri pentru {1}s. Gheața cade cu {2} damage de gheață la fiecare jumătate de secundă și încetinește.',
+starmote: 'Eliberezi o scânteie lentă de lumină stelară care trece prin dușmani și îi arde cu {0} damage magic la fiecare jumătate de secundă cât îi atinge, apoi explodează.',
+veilward: 'Timp de {0}s, {1}% din damage-ul primit îți consumă mana în loc de viață.',
+cometstorm: 'Ultimate, reîncărcare {0}s. Zece comete de foc, gheață și fulger cad pe dușmanii pe o rază de {1} metri în {2} secunde, fiecare cu {3}-{4} damage pe {5} metri.',
+geyser: 'Un gheizer țâșnește sub țintă și aruncă în aer dușmanii pe o rază de {0} metri cu {1}-{2} damage de maree, amețindu-i {3}s.',
+undertow: 'Pasiv: skill-urile de maree fac +{0}% damage dușmanilor încetiniți și îi trag {1} metri spre tine.',
+tsunami: 'Un val uriaș înaintează {0} metri, lat de {1} metri, cu {2}-{3} damage de maree, și mătură dușmanii cu el.',
+brinebarrier: 'Te învelești în apă învolburată pentru {0}s. Absoarbe următorul damage de {1}.',
+crushingdepths: 'Pasiv: dușmanii sub Drowning Mark sunt striviți cu {0} damage în fiecare secundă. Când unul moare, semnul trece pe dușmanii pe o rază de {1} metri.',
+abyssalwrath: 'Ultimate, reîncărcare {0}s. Brațe de kraken țâșnesc de trei ori sub dușmanii pe o rază de {1} metri, fiecare cu {2}-{3} damage de maree și amețire {4}s.',
+sirensong: 'O melodie înecată atrage dușmanii pe o rază de {0} metri de țintă într-un grup strâns și îi ține vrăjiți {1}s.',
+tidalbond: 'Pasiv: Deepspawn și deeplings primesc +{0}% viață și damage, iar fiecare lovitură a lor te vindecă cu {1}.',
+brood: 'Chemi {0} deeplings rapizi din apă pentru {1}s. Vânează orice e în apropiere.',
+};
+const SKRO_N = { attack: 'Lovitură', portal: 'Rift Scroll' };
+SKRO.num = /\d+(?:\.\d+)?/g;
+for (const id in SKRO) { if (id === 'num' || !SKILLS[id]) continue; const S = SKILLS[id], en = S.desc, ro = SKRO[id];
+  S.desc = function (l, ...a) { const t = en.call(this, l, ...a); try { if (LANG.cur !== 'ro') return t; const nums = String(t).match(SKRO.num) || [], need = (ro.match(/\{\d+\}/g) || []).length; if (nums.length !== need) return t; return ro.replace(/\{(\d+)\}/g, (m, i) => nums[+i]); } catch (e) { return t; } }; }
+// "Passive" and level lines in the skill tree and tooltips
+try { for (const [a, b] of [['Strike', 'Lovitură'], ['passive', 'pasiv'], ['Passive', 'Pasiv'], ['Mana cost', 'Cost mană'], ['Next level', 'Nivelul următor'], ['Requires level', 'Necesită nivelul'], ['Current level', 'Nivel actual'], ['Not learned yet', 'Neînvățat încă']]) if (!LANGX.map.has(a)) LANGX.map.set(a, b); } catch (e) { }
+window.__SKRO = SKRO;
+// ---- v96: the rest of the Romanian translation: Help, item tooltips, legendary powers, item lore, rift texts.
+const RO2 = {
+'A crown sank; its king floated, and wore this.': 'O coroană s-a scufundat; regele ei a plutit și a purtat-o pe aceasta.',
+'A fallen star, banked like coals, waiting for a word.': 'O stea căzută, acoperită ca jarul, așteptând un cuvânt.',
+"A fen-warden's axe. It cut paths, and then it cut throats.": 'Toporul unui paznic al mlaștinii. A tăiat poteci, apoi gâtlejuri.',
+"A giant clam's last gift to the one who freed it.": 'Ultimul dar al unei scoici uriașe pentru cel care a eliberat-o.',
+'A rib bent into a question no one wants answered.': 'O coastă îndoită într-o întrebare la care nimeni nu vrea răspuns.',
+'A ring of the Sunken Crown, too wide for any finger. It was never meant to be worn.': 'Un inel al Coroanei Scufundate, prea larg pentru orice deget. Nu a fost făcut să fie purtat.',
+'A vow made at the end of everything: no one passes.': 'Un jurământ făcut la sfârșitul tuturor: nimeni nu trece.',
+"An apprentice's staff, still smoking from its first spell.": 'Toiagul unui ucenic, încă fumegând de la prima vrajă.',
+'Blow across the top and the whole forge answers.': 'Suflă peste vârf și toată forja îți răspunde.',
+'Breath freezes beneath it, and so do second thoughts.': 'Respirația îngheață sub ea, la fel și îndoielile.',
+'Carved from the last log of the first Cinderwatch fire.': 'Cioplit din ultimul buștean al primului foc din Cinderwatch.',
+'Dented a hundred times, never once pierced.': 'Îndoit de o sută de ori, străpuns niciodată.',
+'Dredged from the silt of a drowned chapel. It still hums with vespers no one sings.': 'Scos din mâlul unei capele înecate. Încă fredonează vecernii pe care nu le mai cântă nimeni.',
+'Each link is a coal that refused to die.': 'Fiecare za e un tăciune care a refuzat să se stingă.',
+'Each tine is a finger. Each finger points at you.': 'Fiecare colț e un deget. Fiecare deget arată spre tine.',
+'Every Warden swears on a blade like this. Few keep the oath as long as it does.': 'Fiecare Gardian jură pe o lamă ca aceasta. Puțini își țin jurământul cât ea.',
+'Every bead is a knucklebone, every knucklebone a name.': 'Fiecare mărgea e un os de deget, fiecare os un nume.',
+'Every courtier carried one. None of them carried it for long.': 'Fiecare curtean purta unul. Niciunul nu l-a purtat mult.',
+'Every jewel is a tear that never fell.': 'Fiecare bijuterie e o lacrimă care n-a căzut niciodată.',
+'Every page is a vertebra. Every verse is a name.': 'Fiecare pagină e o vertebră. Fiecare vers e un nume.',
+'Every wound it opens takes root.': 'Fiecare rană pe care o deschide prinde rădăcini.',
+'Forged in the last brazier of the old order.': 'Făurit în ultimul mangal al vechiului ordin.',
+'Forged to break a promise that a whole kingdom had sworn.': 'Făurit ca să rupă o promisiune jurată de un regat întreg.',
+'He forged through the blight and never once set down his hammer.': 'A trecut prin molimă făurind și nu și-a lăsat ciocanul jos nicio clipă.',
+'Her flock never strayed. They could not move at all.': 'Turma ei nu s-a rătăcit niciodată. Nu se putea mișca deloc.',
+'It buried a thousand. It will bury more.': 'A îngropat o mie. Va mai îngropa.',
+'It remembers every bone it has ever commanded, and calls them by name.': 'Își amintește fiecare os pe care l-a comandat și îl strigă pe nume.',
+'It sheds cinders where it walks and never burns.': 'Lasă jar pe unde merge și nu arde niciodată.',
+'It sings the hymn the choir drowned before finishing.': 'Cântă imnul pe care corul nu l-a terminat înainte să se înece.',
+'It surfaced in a fishing net, still dripping, still warm.': 'A ieșit la suprafață într-o plasă de pescar, încă șiroind, încă cald.',
+'Its last wearer kept watch under the waves for a hundred years.': 'Ultimul care l-a purtat a stat de pază sub valuri o sută de ani.',
+"Its string was spun from a witch-pyre's smoke.": 'Coarda lui a fost toarsă din fumul rugului unei vrăjitoare.',
+'Its wearer watched the Sunken Crown fall and refused to look away.': 'Purtătorul ei a văzut căderea Coroanei Scufundate și n-a întors privirea.',
+'Light goes in white and comes out as every colour of ruin.': 'Lumina intră albă și iese în toate culorile ruinei.',
+'Poured, not forged. It is still cooling.': 'Turnat, nu făurit. Încă se răcește.',
+'Put it on and feel the pull.': 'Pune-l și simte cum te trage.',
+'Rung against the ossuary bell until the dead stopped answering.': 'Bătut în clopotul osuarului până când morții au încetat să răspundă.',
+'Rung once, every grave in the march turns over.': 'Sună o dată și fiecare mormânt din ținut se întoarce.',
+'Scales from something that should never have surfaced.': 'Solzi de la ceva care n-ar fi trebuit să iasă niciodată la suprafață.',
+'She smiled at every grave she dug. The amulet still does.': 'Zâmbea la fiecare groapă pe care o săpa. Amuleta încă zâmbește.',
+'Shepherds of the march hung it over their doors to keep the night out.': 'Păstorii ținutului îl atârnau deasupra ușii ca să țină noaptea afară.',
+'Snap your fingers. Something will catch.': 'Pocnește din degete. Ceva se va aprinde.',
+'Still smells of the earth it was buried in.': 'Încă miroase a pământul în care a fost îngropat.',
+'Still warm. Always warm.': 'Încă cald. Mereu cald.',
+'Strung with the last breath of a wyrm that died laughing.': 'Întins cu ultima suflare a unui balaur care a murit râzând.',
+'The Wardens forged it to be worn by whoever kept the fire. For a while, that was the wrong person.': 'Gardienii l-au făurit pentru cel care păzește focul. O vreme, acela a fost omul greșit.',
+'The abbess swung it over the drowned pews. The water never rippled.': 'Stareța l-a legănat peste stranele înecate. Apa nu s-a încrețit deloc.',
+'The final kiln of the Ember Wardens, folded into a staff before the fire could go out.': 'Ultimul cuptor al Gardienilor de Jar, strâns într-un toiag înainte să se stingă focul.',
+'The harbour-wall builders kept it to cut through the sea itself.': 'Constructorii digului îl foloseau ca să taie chiar marea.',
+'The right hand is still looking for it.': 'Mâna dreaptă încă îl caută.',
+"The saint's own hand, still pointing at the guilty.": 'Chiar mâna sfântului, încă arătând spre vinovat.',
+'The sea is calm only at its centre. So is this spear.': 'Marea e liniștită doar în centrul ei. La fel și sulița aceasta.',
+'The sexton held the ossuary door with this alone for a night and a day.': 'Paracliserul a ținut ușa osuarului doar cu asta o noapte și o zi.',
+'The wall of Cinderwatch fell. This piece of it did not.': 'Zidul din Cinderwatch a căzut. Bucata aceasta, nu.',
+'The whole of the Hollowmarch, folded small enough to hang around a neck.': 'Tot Hollowmarch-ul, împăturit destul de mic cât să atârne la gât.',
+'There was nothing inside the Hollow King. This is what held the nothing together.': 'Nu era nimic în Regele Gol. Asta ținea nimicul laolaltă.',
+'They leave footprints that smoulder for a day.': 'Lasă urme care fumegă o zi întreagă.',
+'They never dry, and never slip.': 'Nu se usucă niciodată și nu alunecă niciodată.',
+'They sink, but never stick.': 'Se afundă, dar nu se lipesc.',
+'They walked to Stillhold and back, and never stopped walking.': 'Au mers până la Stillhold și înapoi și n-au mai încetat să meargă.',
+'Warm. Salt. Still falling.': 'Cald. Sărat. Încă în cădere.',
+'Washed ashore with a whale and no whaler.': 'Adus la mal de valuri, cu o balenă și fără vânător de balene.',
+'Whalers hung it over the harbour gate. The sea kept coming back for it.': 'Balenierii l-au atârnat deasupra porții portului. Marea tot venea înapoi după el.',
+'When it is thrown, the dead sea briefly remembers that it once had waves.': 'Când e aruncat, marea moartă își amintește o clipă că avea cândva valuri.',
+'When the Wardens fell back, this did not.': 'Când Gardienii s-au retras, acesta nu.',
+'Worn by whoever stands between the sun and the sea.': 'Purtat de cine stă între soare și mare.',
+'Worn through at the heel, and still walking.': 'Rupte la călcâi și încă merg.',
+'Woven from nets that came up full of bones.': 'Țesut din plase care au ieșit pline de oase.',
+'Woven from the bark of a tree that turned to stone mid-sigh.': 'Țesut din scoarța unui copac care s-a prefăcut în piatră în mijlocul unui oftat.',
+// legendary powers
+'Slain foes burst into flame, burning those around them.': 'Dușmanii uciși izbucnesc în flăcări și îi ard pe cei din jur.',
+'10% chance on hit to freeze the target solid for 1.5 seconds.': '10% șansă la lovitură să îngheți ținta bocnă pentru 1,5 secunde.',
+'15% chance on hit to arc lightning to three nearby foes.': '15% șansă la lovitură ca fulgerul să sară pe trei dușmani din apropiere.',
+'Every kill restores 3% of your life.': 'Fiecare dușman ucis îți reface 3% din viață.',
+'Melee attackers take half of the damage they deal you.': 'Atacatorii corp la corp primesc jumătate din damage-ul pe care ți-l fac.',
+'Falling below 35% life wraps you in a ward that absorbs a third of your life (30 second cooldown).': 'Când scazi sub 35% viață, te învelește un scut care absoarbe o treime din viața ta (reîncărcare 30 de secunde).',
+'While you fight, a spectral blade strikes the nearest foe every 2 seconds.': 'Cât lupți, o lamă spectrală lovește cel mai apropiat dușman la fiecare 2 secunde.',
+'6% chance on hit to call down a burning star.': '6% șansă la lovitură să chemi o stea arzătoare.',
+// tooltips and panels
+'Nothing worn in this slot: this is pure gain.': 'Nimic purtat în acest loc: e câștig curat.',
+'A ring finger is free: this is pure gain.': 'Ai un deget liber pentru inel: e câștig curat.',
+'Opens a rift back to the nearest town': 'Deschide un rift înapoi spre cel mai apropiat oraș',
+'Opens a locked chest': 'Deschide un cufăr încuiat',
+'Socket into gear to bind its power': 'Pune-o într-un soclu ca să-i legi puterea',
+'A wound in the world, left where Vharra\'s roots tore through. Each tier is a fresh dungeon. Slay enough of its dwellers to draw out the Rift Guardian, then claim its hoard. Sealing a tier opens the next.': 'O rană în lume, lăsată unde au rupt rădăcinile lui Vharra. Fiecare treaptă e un dungeon nou. Ucide destui dintre locuitorii lui ca să apară Gardianul Riftului, apoi ia-i comoara. Închiderea unei trepte o deschide pe următoarea.',
+'Foe level: 10+ at tier 1, plus 20 from Blackfire. Higher tiers add more rift modifiers and better loot.': 'Nivelul dușmanilor: 10+ la treapta 1, plus 20 pe Blackfire. Treptele mai mari adaugă modificatori și loot mai bun.',
+'✸ Ancient: +30% base damage and defence, +25% to every property': '✸ Ancient: +30% damage și apărare de bază, +25% la fiecare proprietate',
+'Games of Chance': 'Jocuri de noroc',
+'Rift Scrolls and keys': 'Rift Scrolls și chei',
+};
+for (const [a, b] of Object.entries(RO2)) LANGX.map.set(a, b);
+RO_PAT.push(
+  [/^([▲▼✦]) (.+)$/, (m, a, b) => a + ' ' + LANGX.tr(b)],
+  [/^Compared with your (.+):$/, (m, a) => `Comparat cu ${a}:`],
+  [/^(\d) pieces: (.+)$/, (m, n, rest) => `${n} piese: ` + rest.split(', ').map(s => LANGX.tr(s)).join(', ')],
+  [/^Chance to block: (\d+)%$/, 'Șansă de blocare: $1%'],
+  [/^(.+) \((\d)\/(\d) worn\)$/, '$1 ($2/$3 purtate)'],
+  [/^\+(\d+)% to (fire|cold|bone|lightning|tide|poison) skill damage$/, (m, n, k) => `+${n}% damage la skill-urile de ${{ fire: 'foc', cold: 'gheață', bone: 'os', lightning: 'fulger', tide: 'maree', poison: 'otravă' }[k]}`],
+  [/^(\d+)% faster cast rate$/, '$1% vrăji mai rapide'], [/^\+(\d+)% faster cast rate$/, '+$1% vrăji mai rapide'],
+  [/^(\d+)% better chance of finding magic items$/, '$1% șanse mai mari de iteme magice'],
+  [/^(.+) fires a fan of three lances$/, '$1 trage un evantai de trei lănci'],
+  [/^(\d+) to (\d+)$/, '$1 - $2'],
+);
+// Help in Romanian: the whole controls text is replaced; the credits underneath stay as written (names and licences)
+RO2.help = `<b>Click stânga</b> mergi, ataci, vorbești, deschizi sau ridici (ține apăsat ca să continui)<br><b>Shift + click stânga</b> stai pe loc și folosești skill-ul din stânga spre cursor<br><b>Click dreapta</b> folosește skill-ul din dreapta la cursor<br>
+<b>F1-F8</b> schimbă skill-ul din dreapta · <b>X</b> schimbă setul de skill-uri · <b>1-4</b> bei din centură<br><b>Alt</b> arată numele itemelor de pe jos (click pe nume ca să ridici) · <b>Z</b> le ține afișate<br>
+<b>I</b> inventar · <b>C</b> personaj · <b>T</b> skill-uri · <b>Q</b> misiuni · <b>Tab</b> hartă · <b>Esc</b> închide sau meniu · <b>Rotița</b> zoom<br><b>Pe telefon</b>: trage de joystick-ul din stânga ca să mergi, atinge dușmanii sau butonul mare ca să lovești, atinge butoanele rotunde ca să arunci skill-uri spre cel mai apropiat dușman, atinge un item ca să vezi ce poți face cu el, ciupește ecranul pentru zoom. Creionul ✎ schimbă skill-urile de pe butoane, iar ⇄ schimbă setul.<br><br>
+Eroul aleargă mereu. Citește un Rift Scroll din inventar ca să deschizi o poartă spre casă. Pune rune și cioburi în echipament cu socluri; runele potrivite, în ordinea potrivită, trezesc un runeword. Încearcă Quel apoi Morr într-o armură cu două socluri.<br><br><b>Ashen Crucible</b> (lângă fierar): combină trei pietre sau rune, re-generează iteme magice și rare, adaugă socluri. <b>Căpitanul</b>: angajează un mercenar care crește în nivel cu tine. <b>Hollow Rift</b> (Cinderwatch, după Vharra): trepte cu timp, fără sfârșit, cu un Gardian al Riftului. Învinge-l pe Vharra ca să deschizi caravana spre <b>Saltreach</b> (Actul II) de la orice wayshrine, învinge-l pe Glass Regent ca să ajungi la <b>Stillhold</b> (Actul III), iar pe Hollow King ca să deblochezi dificultățile grele și drumul spre <b>Emberfall</b> (Actul IV), unde te așteaptă Ashen Sovereign la Primul Foc.<br><br><b>Charm-urile</b> funcționează din rucsac. <b>Paginile de poveste</b> îți umplu jurnalul (Misiuni) și dau bonusuri la 3, 6, 9 și 12 pagini. <b>Hărțile de rift</b> deschid un rift tematic cu modificatori ficși. Zonele sălbatice au <b>evenimente</b>: caravane de apărat, altare blestemate și un negustor rătăcitor. Trei <b>Sigil Fragments</b>, câte unul de la fiecare boss de act, se unesc în Crucible într-un Hollow Sigil care deschide drumul spre un dușman secret. Fiecare clasă are un <b>set de clasă</b> a cărui a treia piesă schimbă un skill.<br><br><b>Meniul</b>: calitatea graficii (Auto scade rezoluția când jocul sacadează), contor FPS, mărimea textului și un <b>filtru de loot</b> care ascunde echipamentul simplu sau magic. Descrierile itemelor compară cu ce porți (▲ mai bun, ▼ mai slab). Stash-ul are trei pagini și căutare. Jurnalul de misiuni arată <b>realizările</b>, care dau aur. Un erou <b>Hardcore</b>, ales la creare, are o singură viață. <b>Căpitanul</b> fiecărui oraș dă recompense pentru vânători, iar vindecătorul are <b>Jocuri de noroc</b>: cumperi echipament necunoscut care poate fi rar, de set sau unic. Poțiunile de mană se beau singure când rămâi fără (se oprește din Meniu). Poțiunile de viață au o reîncărcare de 4 secunde. Pe un telefon ținut vertical, jocul se rotește singur (se oprește din Meniu).<br><br><b>Space</b> (sau butonul ⤳ pe telefon) te rostogolește din calea loviturilor. <b>Aspectele</b> (fereastra Skills) transformă fiecare skill într-o variantă. Fiecare punct într-un skill îi crește <b>Măiestria</b> (mai mult damage). Gardienii luptă cu <b>Furie</b> adunată din lovituri, Bonebinderii cu <b>Esență</b> luată de la cei care mor. Din dușmani cad <b>globuri roșii de viață</b>. După nivelul 30, experiența dă puncte de <b>Paragon</b> (fereastra Personaj). Fiecare item unic are o <b>putere legendară</b>; arde-l cu o rună în Crucible ca să-i păstrezi ecoul. <b>Artisan's Bench</b> de la fierar desface, făurește, încântă și schimbă aspectul itemelor. <b>Torment</b> 1-10 (wayshrine-ul din oraș). <b>Rifturile rătăcitoare</b> dau Rift Keys pentru treptele cu timp; ai și un rift zilnic și unul săptămânal. <b>Hoardling-urile</b> aurii fug cu comori. Un <b>erou de sezon</b> urmează o călătorie pentru o blană nouă pentru animal.`;
+UI.renderHelp = wrap(UI.renderHelp, function (orig, ...a) {
+  const r = orig.apply(this, a);
+  try { if (LANG.cur !== 'ro') return r; const h = $('#help'); if (!h || h.dataset.ro) return r; h.dataset.ro = '1'; const kids = [...h.childNodes]; let end = -1;
+    for (let i = 0; i < kids.length; i++) if ((kids[i].textContent || '').includes('pet coat')) { end = i; break; }
+    if (end >= 0) { for (let i = 0; i <= end; i++) kids[i].remove(); h.insertAdjacentHTML('afterbegin', RO2.help); }
+    const t = $('#pHelp h2'); if (t) t.textContent = 'Comenzi și ajutor'; } catch (e) { }
+  return r;
+});
+window.__RO2 = RO2;
+// achievement and quest titles, credits connectors, rune effects
+for (const [a, b] of [['Archivist', 'Arhivar'], ['Cartographer', 'Cartograf'], ['Coin for Steel', 'Bani pentru oțel'], ['First Blood', 'Primul sânge'], ['Glass Breaker', 'Spărgătorul de sticlă'], ['Good Samaritan', 'Bunul samaritean'], ['Hardened', 'Călit'], ['Hoarder', 'Strângător'], ['Into the Blackfire', 'În Blackfire'], ['Keeper of the March', 'Păzitorul ținutului'], ['Kingslayer', 'Ucigaș de regi'], ['Legend of the March', 'Legenda ținutului'], ['Legion of One', 'Legiune de unul singur'], ['Matched Pair', 'Pereche potrivită'], ['No Second Chances', 'Fără a doua șansă'], ['Rift Breaker', 'Spărgătorul de rifturi'], ['Riftwalker', 'Călător prin rifturi'], ['Runesmith', 'Făuritor de rune'], ['Slayer', 'Ucigaș'], ['Tears Dried', 'Lacrimi uscate'], ['Tempered', 'Oțelit'], ['Thornbreaker', 'Frângător de spini'], ['Vespers Silenced', 'Vecernii amuțite'],
+  ['Beasts of the Mire', 'Fiarele mlaștinii'], ['Champions of Ash', 'Campionii cenușii'], ['Cull the Ash', 'Rărește cenușa'], ['Embers in the Fens', 'Jar în mlaștini'], ['Empty Kennels', 'Cuști goale'], ['Glass Dust', 'Praf de sticlă'], ['Hollow Husks', 'Coji goale'], ['Hounds of Cinder', 'Câinii de jar'], ['Quench the Forge', 'Stinge forja'], ['Salt in the Bones', 'Sare în oase'], ['Shell and Claw', 'Carapace și gheară'], ['Silence the Seers', 'Amuțește văzătorii'], ['Stone Gaze', 'Privirea de piatră'], ['The Ash Road', 'Drumul cenușii'], ['The Bone Choir', 'Corul de oase'], ['The Drowned Vespers', 'Vecerniile înecate'], ['The Ember Herald', 'Vestitorul de jar'], ['The First Fire', 'Primul foc'], ['The Glass Regent', 'Regentul de sticlă'], ['The Grey Shepherd', 'Păstorul cenușiu'], ['The Hollow Choir', 'Corul gol'], ['The Hollow King', 'Regele gol'], ['The Restless Dead', 'Morții neliniștiți'], ['The Salt-Hag', 'Baba sării'], ['The Thorn Matriarch', 'Matriarhul spinilor'], ['Warden Caches', 'Ascunzătorile Gardienilor'], ['What Waits in the Brine', 'Ce așteaptă în apa sărată'],
+  ['(all CC0 public domain, thank you): sound effects from', '(toate CC0, domeniu public, mulțumim): efecte sonore de la'], ['(quaternius.com), hero and skeleton models from the KayKit Adventurers and Skeletons packs by', '(quaternius.com), modelele eroilor și scheletelor din pachetele KayKit Adventurers și Skeletons de la'], ['(OpenGameArt), UI chime from', '(OpenGameArt), sunetul interfeței de la'], ['. Asset bundle via @netforge/asset-library-files. Spell effects use the', '. Pachet de resurse prin @netforge/asset-library-files. Efectele vrăjilor folosesc'], ['(kenney.nl, CC0). Button, skill and item icons by Lorc, Delapouite and contributors from', '(kenney.nl, CC0). Iconițele butoanelor, skill-urilor și itemelor sunt de Lorc, Delapouite și alți autori de pe'], ['Realistic item pictures come from the free game', 'Pozele realiste ale itemelor vin din jocul gratuit'], ['(flarerpg.org, art by Clint Bellanger, Justin Nichol and the Flare artists), licensed', '(flarerpg.org, artă de Clint Bellanger, Justin Nichol și artiștii Flare), licență'], ['More sound effects (spells, weapons, monster cries, loot) also come from', 'Alte efecte sonore (vrăji, arme, strigăte de monștri, loot) vin tot de la'], ['Blows, footsteps, chests, coins and interface sounds:', 'Lovituri, pași, cufere, monede și sunete de interfață:'], ['Impact, RPG, Foley and Interface sound packs (CC0, kenney.nl).', 'pachetele de sunete Impact, RPG, Foley și Interface (CC0, kenney.nl).'], ['Spell rings, smoke, sparks and scorch marks:', 'Inele de vrăji, fum, scântei și urme arse:'], ['Grass, stumps, standing stones and statues in the wilds:', 'Iarbă, cioturi, menhire și statui în sălbăticie:'], ['Monster and boss models:', 'Modelele monștrilor și boșilor:'], ['and', 'și'], ['Orc, werewolf and frost golem:', 'Orc, vârcolac și golem de gheață:'], ['Online players, chat and trading', 'Jucători online, chat și schimburi'], ['Load your own CC0 .ogg/.wav/.mp3 files named after game sounds, e.g. hit.ogg, hit2.ogg, fire.ogg, boom.ogg, step_stone.ogg', 'Încarcă propriile fișiere CC0 .ogg/.wav/.mp3 numite după sunetele jocului, de ex. hit.ogg, hit2.ogg, fire.ogg, boom.ogg, step_stone.ogg']]) LANGX.map.set(a, b);
+RO_PAT.push([/^(Weapons|Armour, helms and shields|Shields|Helms|Armour): (.+)$/, (m, a, b) => ({ Weapons: 'Arme', 'Armour, helms and shields': 'Armuri, coifuri și scuturi', Shields: 'Scuturi', Helms: 'Coifuri', Armour: 'Armuri' }[a]) + ': ' + LANGX.tr(b)], [/^Fire resist \+(\d+)%$/, 'Rezistență la foc +$1%'], [/^Cold resist \+(\d+)%$/, 'Rezistență la gheață +$1%'], [/^Lightning resist \+(\d+)%$/, 'Rezistență la fulger +$1%'], [/^Poison resist \+(\d+)%$/, 'Rezistență la otravă +$1%']);
+// ---- v96: Romanian for NPC lines, quest log, achievements, lore pages, events, boss shouts and toasts.
+const RO3 = {
+"Corpse Burst needs a corpse near the cursor.": "Corpse Burst are nevoie de un cadavru lângă cursor.",
+"Borrowed Grave needs a corpse near the cursor.": "Borrowed Grave are nevoie de un cadavru lângă cursor.",
+"The Prism Throne rings. Ozrael rises...": "Tronul Prismei răsună. Ozrael se ridică...",
+"Vharra stirs among the thorns...": "Vharra se mișcă printre spini...",
+"The rift is sealed. It will open once Vharra is slain.": "Riftul e sigilat. Se va deschide după ce Vharra moare.",
+"Sealed. Claim the hoard and step through the rift.": "Sigilat. Ia comoara și treci prin rift.",
+"The Rift Guardian walks. Destroy it!": "Paznicul Riftului a apărut. Distruge-l!",
+"Shrine of Hunger: +50% experience": "Altarul Foamei: experiență +50%",
+"Shrine of Echoes: +2 all skills": "Altarul Ecourilor: +2 la toate skill-urile",
+"No room to stow your shield.": "Nu ai loc să pui scutul deoparte.",
+"Bram hammers your gear back into shape.": "Bram îți bate echipamentul la loc în formă.",
+"The blight eats iron as fast as flesh. Bring me what you find out there, and I will make it worth your while.": "Molima mănâncă fierul la fel de repede ca pe carne. Adu-mi ce găsești acolo și o să merite efortul.",
+"Saint Imrel's ossuary was sealed for a reason. Somebody unsealed it.": "Osuarul Sfântului Imrel a fost sigilat cu un motiv. Cineva l-a desigilat.",
+"Sit. Breathe. The fire keeps the thorns away, and I keep you breathing.": "Stai jos. Respiră. Focul ține spinii departe, iar eu te țin în viață.",
+"Your wounds are tended. Take a draught or two before you go back into the dark.": "Rănile ți-au fost îngrijite. Ia o poțiune sau două înainte să te întorci în întuneric.",
+"The Sunken Crown drowned two hundred years ago. What rots beneath it has finally grown roots.": "Coroana Scufundată s-a înecat acum două sute de ani. Ce putrezește sub ea a prins în sfârșit rădăcini.",
+"Every ember you carry out of this camp is one less the thorns can smother.": "Fiecare tăciune pe care îl scoți din tabără e unul pe care spinii nu-l mai pot sufoca.",
+"Steel for hire, and honest steel at that. Pay the bond and one of mine will walk beside you.": "Oțel de închiriat, și încă oțel cinstit. Plătește garanția și unul de-al meu va merge alături de tine.",
+"My people do not run. They do sometimes die. I can fix that too, for a fee.": "Oamenii mei nu fug. Uneori mor. Și asta pot repara, contra cost.",
+"Mind the fens. The ashlings come in packs, and their hexers raise the fallen.": "Ai grijă în mlaștini. Ashlings vin în haite, iar vrăjitorii lor ridică morții.",
+"Hold fast, Warden-friend. The gate stays open while you breathe.": "Ține-te tare, prieten al Gardienilor. Poarta rămâne deschisă cât timp respiri.",
+"Mott, at your service. I go where the coin goes, and lately the coin goes where the monsters are.": "Mott, la dispoziția ta. Merg unde merge banul, iar în ultima vreme banul merge unde sunt monștrii.",
+"Rare goods, fair-ish prices. No refunds. Most of my customers are dead before they could ask.": "Mărfuri rare, prețuri cam corecte. Fără returnări. Majoritatea clienților mor înainte să ceară.",
+"Salt eats steel faster than blight. Bring me glass-forged ore and I will make you something that lasts.": "Sarea mănâncă oțelul mai repede ca molima. Adu-mi minereu forjat în sticlă și îți fac ceva ce ține.",
+"The Vaults sing at night. I have stopped hearing it. I think.": "Bolțile cântă noaptea. Am încetat să le mai aud. Cred.",
+"Drink. The sea air dries the blood before it can clot.": "Bea. Aerul mării usucă sângele înainte să se închege.",
+"You smell of the Barrens. Sit, and let me wash the salt from your wounds.": "Miroși a Barrens. Stai jos și lasă-mă să-ți spăl sarea din răni.",
+"Saltreach was a port once, before the Regent sang the sea still.": "Saltreach a fost cândva port, înainte ca Regentul să adoarmă marea cu cântecul lui.",
+"Every ship we lose becomes glass. Every sailor becomes a choir-voice.": "Fiecare corabie pierdută devine sticlă. Fiecare marinar devine o voce din cor.",
+"The scuttlers come out when the sun is highest. Mind your ankles.": "Scuttlers ies când soarele e cel mai sus. Ai grijă la glezne.",
+"If you hear singing on the road, it is already too late to run.": "Dacă auzi cântec pe drum, e deja prea târziu să fugi.",
+"Stone does not rust, but it does crack. Bring me anything the Weald has not yet petrified.": "Piatra nu ruginește, dar crapă. Adu-mi orice n-a împietrit încă Weald-ul.",
+"We forge with cold hammers here. Fire makes the lichen angry.": "Aici forjăm cu ciocane reci. Focul înfurie lichenii.",
+"Breathe slowly. The spores settle in the lungs of those who hurry.": "Respiră încet. Sporii se așază în plămânii celor grăbiți.",
+"Your skin is greying at the edges. Drink, before it reaches the heart.": "Pielea ți se înnegrește la margini. Bea, până nu ajunge la inimă.",
+"Stillhold has stood for six hundred years because we learned to be very quiet.": "Stillhold stă în picioare de șase sute de ani pentru că am învățat să fim foarte tăcuți.",
+"The Hollow King floated up from the Sunken Crown and walked inland. Everything he passed turned to stone.": "Regele Gol a ieșit plutind din Coroana Scufundată și a pornit spre interior. Tot ce a atins a devenit piatră.",
+"Basilisks hunt by sound. If you must scream, scream after you are dead.": "Baziliscii vânează după sunet. Dacă trebuie să țipi, țipă după ce mori.",
+"The cloister bells have not rung since the abbey fell. If you hear them, run toward them. Someone is still alive.": "Clopotele mănăstirii n-au mai bătut de când a căzut abația. Dacă le auzi, fugi spre ele. Cineva încă trăiește.",
+"Laying crypt bricks": "Se pun cărămizile criptei",
+"Churning the mire": "Se frământă mlaștina",
+"Packing camp earth": "Se bătătorește pământul taberei",
+"Seeking remote relics": "Se caută relicve îndepărtate",
+"No playable files found.": "Nu s-au găsit fișiere care pot fi redate.",
+"Using the built-in procedural sounds.": "Se folosesc sunetele generate de joc.",
+"An original dark-fantasy action RPG. On a phone: hold landscape, drag the left stick to move, tap enemies or the attack button to fight, tap the skill buttons to cast. Pinch to zoom.": "Un RPG de acțiune dark-fantasy original. Pe telefon: ține-l orizontal, trage joystick-ul din stânga ca să te miști, atinge dușmanii sau butonul de atac ca să lupți, atinge butoanele de skill ca să le folosești.",
+"Drink a healing draught": "Bea o poțiune de viață",
+"Mire, ruin and ash": "Mlaștină, ruine și cenușă",
+"A harbour of white stone on a dead sea": "Un port de piatră albă pe o mare moartă",
+"A monastery that learned to be very quiet": "O mănăstire care a învățat să fie foarte tăcută",
+"A forest that forgot how to breathe": "O pădure care a uitat să respire",
+"Beneath every crown, a grave": "Sub fiecare coroană, un mormânt",
+"Where the vespers sank": "Unde s-au scufundat vecerniile",
+"Where the blight takes root": "Unde molima prinde rădăcini",
+"Glittering ruin under a white sun": "Ruine sclipitoare sub un soare alb",
+"Seat of the Glass Regent": "Tronul Regentului de Sticlă",
+"Court of the Hollow King": "Curtea Regelui Gol",
+"First depth": "Primul nivel", "Second depth": "Al doilea nivel", "Upper vault": "Bolta de sus", "Lower vault": "Bolta de jos", "Upper cloister": "Mănăstirea de sus", "Lower cloister": "Mănăstirea de jos",
+"Already in your journal.": "E deja în jurnal.",
+"A page you have not read.": "O pagină pe care n-ai citit-o.",
+"Added to your journal.": "Adăugată în jurnal.",
+"Tempest Spin ends in a free Ground Shatter": "Tempest Spin se termină cu un Ground Shatter gratuit",
+"Cinder Orb splits into three orbs": "Cinder Orb se împarte în trei globuri",
+"Surge Wave leaves a maelstrom in its wake": "Surge Wave lasă un vârtej în urmă",
+"Before Cinderwatch had walls it had a single brazier, carried out of the drowning city by a girl who would not let it go out. The Wardens still swear their oath to her, though no one remembers her name.": "Înainte să aibă ziduri, Cinderwatch avea un singur mangal, scos din orașul care se îneca de o fată care nu l-a lăsat să se stingă. Gardienii încă jură pe ea, deși nimeni nu-i mai știe numele.",
+"The crown was gold, and the city was proud, and the sea was patient. When the waters rose the bells rang for three days. On the fourth day they rang from below.": "Coroana era de aur, orașul era mândru, iar marea era răbdătoare. Când au crescut apele, clopotele au bătut trei zile. În a patra zi au bătut de dedesubt.",
+"I sealed the ossuary because the dead were singing. I told the parish it was plague. Forgive me. It was a hymn, and I knew the words.": "Am sigilat osuarul pentru că morții cântau. Parohiei i-am spus că e ciumă. Iertați-mă. Era un imn, și îi știam cuvintele.",
+"Mother, the fens are worse than they told us. The ashlings laugh when they die. Do not send Tomas. Keep him by the fire. Keep him by the fire.": "Mamă, mlaștinile sunt mai rele decât ne-au spus. Ashlings râd când mor. Nu-l trimite pe Tomas. Ține-l lângă foc. Ține-l lângă foc.",
+"The thorn-blight does not spread. It remembers. Wherever something was buried in grief, the roots find it, and drink.": "Molima de spini nu se întinde. Își amintește. Oriunde s-a îngropat ceva cu durere, rădăcinile găsesc și beau.",
+"We sang as the water rose. We sang as it reached the altar. We are singing still. Come and listen, pilgrim. Come closer.": "Am cântat când a crescut apa. Am cântat când a ajuns la altar. Încă mai cântăm. Vino și ascultă, pelerinule. Vino mai aproape.",
+"Forty ships out. Nine ships back. The nine were made of glass, and their crews were very quiet, and they would not stop smiling.": "Patruzeci de corăbii plecate. Nouă întoarse. Cele nouă erau din sticlă, echipajele erau foarte tăcute și nu se mai opreau din zâmbit.",
+"Ozrael found that a voice held in glass never tires. So he gathered voices. The vaults ring at night with every sailor the sea ever took.": "Ozrael a aflat că o voce prinsă în sticlă nu obosește niciodată. Așa că a adunat voci. Noaptea, bolțile răsună de fiecare marinar luat vreodată de mare.",
+"Speak softly. Walk softly. The stone listens, and what it hears, it keeps. Brother Kel spoke in anger once. He is in the garden now, still angry.": "Vorbește încet. Calcă ușor. Piatra ascultă, iar ce aude păstrează. Fratele Kel a vorbit o dată cu mânie. Acum e în grădină, tot mânios.",
+"Thessaly loved her flock too well to let them leave. A basilisk's gaze is only a kind of love that cannot let go.": "Thessaly și-a iubit turma prea mult ca s-o lase să plece. Privirea unui basilisc e doar o iubire care nu poate da drumul.",
+"The king did not drown with his crown. He was too hollow to sink. He rose, and walked, and wherever he walked the world went still, as if holding its breath.": "Regele nu s-a înecat odată cu coroana. Era prea gol ca să se scufunde. S-a ridicat și a mers, iar pe unde trecea lumea încremenea, ca și cum și-ar fi ținut respirația.",
+"There is a grief so large it was never mourned. It sits beneath every crown, in a vault no map shows, and it is still waiting for someone to weep for it.": "Există o durere atât de mare încât n-a fost niciodată plânsă. Stă sub fiecare coroană, într-o boltă pe care n-o arată nicio hartă, și încă așteaptă pe cineva care s-o plângă.",
+"The fragments scream as they fuse. The Hollow Sigil is whole.": "Fragmentele țipă când se unesc. Sigiliul Gol e întreg.",
+"Sigil Fragments of Thorns, Glass and Ash → the Hollow Sigil": "Fragmente de sigiliu din Spini, Sticlă și Cenușă → Sigiliul Gol",
+"The Hollow King rises from his throne of grey stone...": "Regele Gol se ridică de pe tronul lui de piatră cenușie...",
+"The Unwept Crown opens eyes that have never once closed...": "Coroana Neplânsă deschide ochi care nu s-au închis niciodată...",
+"The Hollow King draws the stone to himself. Break his three Crownwardens!": "Regele Gol trage piatra spre el. Sfărâmă-i cei trei Crownwardens!",
+"The Hollow King's crown cracks! He is vulnerable, and furious.": "Coroana Regelui Gol crapă! E vulnerabil și furios.",
+"The mourners come. They have been waiting so long.": "Vin bocitorii. Au așteptat atâta vreme.",
+"The Unwept Crown weeps at last, and the tears are blades!": "Coroana Neplânsă plânge în sfârșit, iar lacrimile sunt lame!",
+"The Hollow King crumbles into grey dust!": "Regele Gol se face praf cenușiu!",
+"The Unwept Crown is mourned at last. Its tears turn to jewels.": "Coroana Neplânsă e plânsă în sfârșit. Lacrimile ei devin bijuterii.",
+"The sigil only answers within a town's wards.": "Sigiliul răspunde doar în interiorul unui oraș.",
+"The Hollow Sigil shatters, and a door of tears opens.": "Sigiliul Gol se sparge și se deschide o ușă de lacrimi.",
+"The caravan has moved on, grateful.": "Caravana a plecat mai departe, recunoscătoare.",
+"The caravan is already under attack!": "Caravana e deja atacată!",
+"The altar is cold now.": "Altarul e rece acum.",
+"The altar is already awake!": "Altarul e deja treaz!",
+"Finish the trouble you already started.": "Termină mai întâi necazul pe care l-ai început.",
+"The altar drinks your blood and screams. Survive what answers.": "Altarul îți bea sângele și urlă. Supraviețuiește celor care răspund.",
+"The caravan was overrun. Its wagons burn.": "Caravana a fost copleșită. Căruțele ard.",
+"The altar's hunger fades, unfed.": "Foamea altarului se stinge, nepotolită.",
+"The altar is sated. Its blessing quickens your growth (+50% experience for 3 minutes).": "Altarul e sătul. Binecuvântarea lui te face să crești mai repede (+50% experiență timp de 3 minute).",
+"Defend the Caravan": "Apără caravana", "The Cursed Altar": "Altarul blestemat",
+"Cinderkit flits back to your side.": "Cinderkit zboară înapoi lângă tine.",
+"Cinderkit curls up to sleep in your pack.": "Cinderkit se ghemuiește să doarmă în rucsac.",
+"The leviathan shape slips away.": "Forma de leviatan dispare.",
+"Tap glowing items on the ground to pick them up. The Loot button shows their names.": "Atinge itemele care strălucesc pe jos ca să le iei. Butonul Loot le arată numele.",
+"Click items on the ground to pick them up. Hold Alt to see their names, or press Z to keep them shown.": "Click pe itemele de pe jos ca să le iei. Ține Alt ca să le vezi numele sau apasă Z ca să rămână afișate.",
+"The red button drinks a healing potion.": "Butonul roșu bea o poțiune de viață.",
+"Keys 1 to 4 drink them.": "Tastele 1-4 le beau.",
+"Menu, then Help": "Meniu, apoi Ajutor",
+"Slay your first monster.": "Ucide primul monstru.", "Slay 500 monsters.": "Ucide 500 de monștri.", "Slay 3,000 monsters.": "Ucide 3.000 de monștri.",
+"Reach level 10.": "Ajungi la nivelul 10.", "Reach level 20.": "Ajungi la nivelul 20.", "Reach level 30.": "Ajungi la nivelul 30.",
+"Reach level 10": "Ajungi la nivelul 10", "Reach level 20": "Ajungi la nivelul 20", "Reach level 30": "Ajungi la nivelul 30",
+"Defeat Vharra in the Thorned Sanctum.": "Învinge-o pe Vharra în Thorned Sanctum.",
+"Defeat the Abbess of the Drowned Chapel.": "Învinge-o pe Stareța din Drowned Chapel.",
+"Defeat Ozrael, the Glass Regent.": "Învinge-l pe Ozrael, Regentul de Sticlă.",
+"Defeat the Hollow King.": "Învinge-l pe Regele Gol.", "Defeat the Hollow King": "Învinge-l pe Regele Gol",
+"Defeat the Glass Regent": "Învinge-l pe Regentul de Sticlă",
+"Defeat the Unwept Crown in its vault.": "Învinge Coroana Neplânsă în bolta ei.",
+"Seal a tier 5 Hollow Rift.": "Sigilează un Hollow Rift de treapta 5.", "Seal a tier 10 Hollow Rift.": "Sigilează un Hollow Rift de treapta 10.",
+"Seal a tier 5 timed rift": "Sigilează un rift cronometrat de treapta 5",
+"Seal 5 map rifts.": "Sigilează 5 rifturi pe hartă.",
+"Find 6 lore pages.": "Găsește 6 pagini de poveste.", "Find all 12 lore pages.": "Găsește toate cele 12 pagini de poveste.",
+"Complete 5 zone events.": "Termină 5 evenimente de zonă.", "Wear every piece of a set.": "Poartă toate piesele unui set.",
+"Wear a runeword.": "Poartă un runeword.", "Hire a mercenary.": "Angajează un mercenar.", "Carry 100,000 gold.": "Ai 100.000 de aur la tine.",
+"Unlock the hardest difficulty.": "Deblochează cea mai grea dificultate.", "Reach level 15 as a Hardcore hero.": "Ajungi la nivelul 15 cu un erou Hardcore.",
+"Complete 10 bounties.": "Termină 10 recompense.", "Complete 3 bounties": "Termină 3 recompense",
+"Win a unique or set item at the Games of Chance.": "Câștigă un item unic sau de set la Jocurile de noroc.",
+"Choose a skill aspect": "Alege un aspect de skill", "Salvage at the Artisan's Bench": "Desfă un item la Banca Meșterului",
+"Slay a Hoardling": "Ucide un Hoardling", "Reach Paragon 5": "Ajungi la Paragon 5",
+"All its damage turns to cold and chills hard.": "Tot damage-ul devine de gheață și încetinește puternic.",
+"Casting it heals 8% of your life.": "Când îl folosești te vindecă 8% din viață.",
+"Casting it cuts damage you take by 20% for 5 seconds.": "Când îl folosești primești cu 20% mai puțin damage timp de 5 secunde.",
+"A unique item + any rune → keeps its legendary power as an echo (wear up to 2 echoes)": "Un item unic + orice rună → îi păstrezi puterea legendară ca ecou (poți purta până la 2 ecouri)",
+"The wandering rift yields a Rift Key. Keys open the timed tiers of the Hollow Rift.": "Riftul rătăcitor îți dă o Cheie de Rift. Cheile deschid treptele cronometrate ale Hollow Rift.",
+"A ward of stone closes around you.": "Un scut de piatră se închide în jurul tău.",
+"Nothing of that kind can be forged at your level.": "Nimic de felul ăsta nu poate fi forjat la nivelul tău.",
+"Season of Embers": "Sezonul Jarului", "Season of Tides": "Sezonul Mareelor", "Season of Thorns": "Sezonul Spinilor",
+"Every foe you slay bursts into flame.": "Fiecare dușman ucis ia foc.",
+"Health globes fall twice as often, heal twice as much and pull from afar.": "Globurile de viață cad de două ori mai des, vindecă de două ori mai mult și vin spre tine de departe.",
+"Melee attackers take all the damage they deal you.": "Cei care te lovesc de aproape primesc tot damage-ul pe care ți-l fac.",
+"Season journey complete! A new Cinderkit coat is unlocked for all heroes (Menu) and 25,000 gold is yours.": "Drumul sezonului e gata! O blană nouă pentru Cinderkit e deblocată pentru toți eroii (Meniu) și primești 25.000 de aur.",
+"GLB loader unavailable, keeping procedural monsters": "Modelele 3D nu se pot încărca, rămân monștrii simpli",
+"KayKit models unavailable, keeping procedural figures": "Modelele KayKit nu se pot încărca, rămân figurile simple",
+"New monsters use the animated models": "Monștrii noi folosesc modelele animate",
+"New monsters use the classic models": "Monștrii noi folosesc modelele clasice",
+"Animated 3D models": "Modele 3D animate",
+"Your spare weapon set was moved to your pack.": "Al doilea set de arme a fost mutat în rucsac.",
+"The browser blocked the Google sign-in window. Allow pop-ups for this site, then press the button again.": "Browserul a blocat fereastra de logare Google. Permite ferestrele pop-up pentru acest site, apoi apasă din nou butonul.",
+"This browser blocks the Google sign-in. Turn off strict tracking protection or private mode for this site and try again.": "Browserul blochează logarea Google. Oprește protecția strictă la urmărire sau modul privat pentru acest site și încearcă din nou.",
+"Keep your hero on every device": "Păstrează-ți eroul pe orice dispozitiv",
+"Sign out": "Delogare",
+"Spellcaster · fire, frost and lightning from range": "Vrăjitoare · foc, gheață și fulgere de la distanță",
+"Summoner · skeleton squads, golems and curses": "Invocator · cete de schelete, golemi și blesteme",
+"Hybrid · water magic, sea beasts and a leviathan form": "Hibrid · magie a apei, bestii marine și formă de leviatan",
+"Tap again to delete": "Atinge din nou ca să ștergi",
+"Ancient: +30% base damage and defence, +25% to every property": "Antic: +30% damage și apărare de bază, +25% la fiecare proprietate",
+"Primal: +50% base damage and defence, +45% to every property, +1 to all skills": "Primordial: +50% damage și apărare de bază, +45% la fiecare proprietate, +1 la toate skill-urile",
+"Weekly challenge complete! +3 Rift Keys and a cache of endgame treasure. A new challenge opens on Monday.": "Provocarea săptămânii e gata! +3 Chei de Rift și o comoară de endgame. O provocare nouă începe luni.",
+"Every named foe of the march is dead: +5 attribute points and +1 skill point.": "Toți dușmanii cu nume din ținut sunt morți: +5 puncte de atribute și +1 punct de skill.",
+"PeerJS did not load": "PeerJS nu s-a încărcat", "This browser cannot do co-op.": "Acest browser nu poate juca în echipă.",
+"Only a Warden can wear that.": "Doar un Warden poate purta asta.", "Only an Emberwitch can wear that.": "Doar o Emberwitch poate purta asta.",
+"Only a Bonebinder can wear that.": "Doar un Bonebinder poate purta asta.", "Only a Tidecaller can wear that.": "Doar un Tidecaller poate purta asta.",
+"Lore pages, rift maps, sigil fragments": "Pagini de poveste, hărți de rift, fragmente de sigiliu",
+"Right-click to sell": "Click dreapta pentru vânzare", "Right-click to sell (asks first)": "Click dreapta pentru vânzare (întreabă înainte)",
+"Vharra shrieks, and the thorns give up their dead!": "Vharra urlă, iar spinii își dau morții înapoi!",
+"Vharra tears free of her roots. She is coming for you!": "Vharra se smulge din rădăcini. Vine după tine!",
+"Ozrael sings, and the glass choir answers!": "Ozrael cântă, iar corul de sticlă îi răspunde!",
+"The Prism Throne shatters around Ozrael. The shards are his now!": "Tronul Prismei se sparge în jurul lui Ozrael. Cioburile sunt acum ale lui!",
+"Sorrel howls, and the salt rises in a ring!": "Sorrel urlă, iar sarea se ridică în cerc!",
+"Abbess Morwen's voice breaks into a drowning hymn!": "Vocea Staretei Morwen se frânge într-un imn de înecat!",
+"Skarrow kindles himself. The ground smoulders!": "Skarrow se aprinde. Pământul mocnește!",
+"Thessaly calls the stone to her!": "Thessaly cheamă piatra la ea!",
+"Varok tears open the Scorch. The Herald burns brighter!": "Varok rupe pârjolul. Vestitorul arde și mai tare!",
+"Ozrael, the Glass Regent, shatters!": "Ozrael, Regentul de Sticlă, se sparge în bucăți!",
+"Vharra, the Thorn Matriarch, has fallen!": "Vharra, Matriarha Spinilor, a căzut!",
+"A warband approaches": "Se apropie o ceată",
+"Swap skill set": "Schimbă setul de skilluri",
+"Attack and cast speed +25% for 2 minutes": "Viteza de atac și de vrăji +25% timp de 2 minute",
+"Defense doubled and +20 to all resistances for 2 minutes": "Apărare dublă și +20 la toate rezistențele timp de 2 minute",
+"Experience +50% for 2 minutes": "Experiență +50% timp de 2 minute",
+"Life and mana restored": "Viața și mana refăcute",
+"The Hollow Rift has opened in Cinderwatch, and a caravan now runs east to Saltreach. Use any wayshrine.": "Hollow Rift s-a deschis în Cinderwatch, iar o caravană merge acum spre răsărit, la Saltreach. Folosește orice altar de drum.",
+"Pilgrims speak of Stillhold, a monastery beyond the salt, at the edge of a forest turned to stone. Use any wayshrine.": "Pelerinii vorbesc despre Stillhold, o mănăstire dincolo de sare, la marginea unei păduri prefăcute în piatră. Folosește orice altar de drum.",
+"600 gold and a rare weapon": "600 de aur și o armă rară", "400 gold and three attribute points": "400 de aur și trei puncte de atribute",
+"a legendary item": "un item legendar", "1000 gold and three rejuvenation potions": "1000 de aur și trei poțiuni de refacere",
+"a legendary item and one skill point": "un item legendar și un punct de skill", "1500 gold and a rare ring": "1500 de aur și un inel rar",
+"a set item": "un item de set", "a legendary item and three attribute points": "un item legendar și trei puncte de atribute",
+"2500 gold and a legendary item": "2500 de aur și un item legendar", "a Grand Charm and 1500 gold": "un Grand Charm și 1500 de aur",
+"Trade and repair": "Cumpără, vinde și repară", "Buy remedies": "Cumpără leacuri", "Farewell": "La revedere",
+"Use the Ashen Crucible": "Folosește Ashen Crucible", "Games of chance (unknown gear)": "Jocuri de noroc (echipament necunoscut)",
+"The Artisan's Bench (salvage, forge, enchant, transmog)": "Banca Meșterului (desfacere, forjă, enchant, transmog)",
+"Fights from range with fire-tipped arrows.": "Luptă de la distanță cu săgeți cu vârf de foc.",
+"Holds the line with a long spear and a heavy hide.": "Ține linia cu o suliță lungă și o armură grea din piele.",
+"Quest log": "Jurnal de misiuni", "Bounty Hunter": "Vânător de recompense", "Lucky Hand": "Mână norocoasă",
+};
+for (const [a, b] of Object.entries(RO3)) LANGX.map.set(a, b);
+{ const trw = s => s.replace(/ or /g, ' sau ').replace(/ anywhere$/, ' oriunde');
+  const place = s => s.replace(/^in (?:the )?/i, 'în ');
+  RO_PAT.push(
+  [/^: (.+)$/, (m, a) => ': ' + LANGX.tr(a)],
+  [/^Slay (\d+) (.+?) (in (?:the )?.+?|anywhere)\. \((\d+) of (\d+)\)$/, (m, n, w, wh, a, b) => `Ucide ${n} ${trw(w).replace(/\bmonsters\b/, 'monștri').replace(/\bchampion sau unique monsters\b/, 'monștri campioni sau unici')} ${wh === 'anywhere' ? 'oriunde' : place(wh)}. (${a} din ${b})`],
+  [/^Open (\d+) chests anywhere\. \((\d+) of (\d+)\)$/, 'Deschide $1 cufere oriunde. ($2 din $3)'],
+  [/^Take a bounty: Slay (\d+) monsters in (.+) \((.+)\)$/, 'Ia o recompensă: ucide $1 monștri în $2 ($3)'],
+  [/^Take a bounty: Slay (\d+) champions or uniques in (.+) \((.+)\)$/, 'Ia o recompensă: ucide $1 campioni sau unici în $2 ($3)'],
+  [/^Slay (\d+) monsters in (.+)$/, 'Ucide $1 monștri în $2'], [/^Slay (\d+) champions or uniques in (.+)$/, 'Ucide $1 campioni sau unici în $2'],
+  [/^Bounty taken: (.+)$/, (m, a) => 'Recompensă luată: ' + LANGX.tr(a)],
+  [/^Hire an? (.+) \((.+)\)$/, 'Angajează: $1 ($2)'],
+  [/^Done\. Return to (.+?)\.?$/, 'Gata. Întoarce-te la $1.'],
+  [/^(.+): finished\.$/, '$1: terminată.'], [/^(.+) complete\.?$/, '$1: încheiată.'],
+  [/^Tier (\d+)$/, 'Treapta $1'],
+  [/^Wandering rift · (.+)$/, (m, a) => 'Rift rătăcitor · ' + LANGX.tr(a)], [/^Weekly challenge · (.+)$/, (m, a) => 'Provocarea săptămânii · ' + LANGX.tr(a)], [/^Uber boss · (.+)$/, 'Boss Uber · $1'],
+  [/^Welcome back to (.+)\.$/, 'Bine ai revenit în $1.'],
+  [/^Saved on this device and to your (.+) account\.$/, 'Salvat pe acest dispozitiv și în contul $1.'],
+  [/^Signed in as (.+)$/, 'Conectat ca $1'], [/^Google sign-in failed: (.*)$/, 'Logarea Google a eșuat: $1'],
+  [/^Sigil Fragment of (.+)$/, 'Fragment de sigiliu: $1'],
+  ); }
+window.__RO3 = RO3;
+// ===================== v96: ACT V, the Rimefold (a short epilogue act) =====================
+// Opens after the Ashen Sovereign. A lighthouse outpost on a frozen coast (Lastlight), a wild of ice and wind (the
+// Rimefold), one cavern level (the Frostbound Hollow) and the lair of the source of the rifts, the Rift-Mother, who
+// fights in three phases. Zones reuse the Act II generators under an alias (new seed), then are re-labelled.
+Object.assign(ZONES, {
+  lastlight: { name: 'Lastlight', sub: 'A lighthouse at the edge of the frozen sea', mood: 'town', safe: true, size: 44, act: 5 },
+  rimefold: { name: 'The Rimefold', sub: 'Ice, wind and old wreckage', mood: 'wild', size: 96, mlvl: [38, 40], act: 5 },
+  rimedeep: { name: 'The Frostbound Hollow', sub: 'Where the rifts are born', mood: 'dungeon', size: 72, mlvl: [41, 42], act: 5 },
+  riftheart: { name: 'The Cradle of Rifts', sub: 'Lair of the Rift-Mother', mood: 'boss', size: 46, mlvl: [43, 44], act: 5 },
+});
+WAYPOINTS.push('lastlight', 'rimefold', 'rimedeep');
+Object.assign(ZONE_TINT, { lastlight: { floor: '#aab2ba' }, rimefold: { floor: '#9aa6b0' }, rimedeep: { floor: '#8c9cac', wall: '#6a7a8c' }, riftheart: { floor: '#8a8aa8', wall: '#5a5a7a' } });
+Object.assign(ZONE_LIGHT, {
+  lastlight: { hemi: [0xa8b8d0, 0x283040, 1.45], sun: [0xd8e8ff, 1.45], fog: [0x0a0e16, 0.016], plight: [0xffc890, 6, 14], bg: 0x05070c },
+  rimefold: { hemi: [0x98a8c8, 0x202838, 1.4], sun: [0xd0e0ff, 1.5], fog: [0x0c1220, 0.019], plight: [0xc8e0ff, 9, 15], bg: 0x04060a },
+  rimedeep: { hemi: [0x5a6a8a, 0x080c18, 0.6], sun: [0x8ab0ff, 0.25], fog: [0x04060c, 0.026], plight: [0xa8d0ff, 26, 17], bg: 0x020306 },
+  riftheart: { hemi: [0x7a6aa8, 0x100818, 1.0], sun: [0xb8a0ff, 0.9], fog: [0x080410, 0.022], plight: [0xc8a8ff, 24, 17], bg: 0x040208 },
+});
+try { OUTDOOR.add('lastlight'); OUTDOOR.add('rimefold'); } catch (e) { }
+try { WAYGATE_COL.lastlight = 0xa8d8ff; } catch (e) { }
+try { GTEX.Z.lastlight = ['dry_ground_01', '#a8b0ba']; GTEX.Z.rimefold = ['dry_ground_01', '#aab6c6']; } catch (e) { }
+try { HOUSES.TOWN.lastlight = ['blue', '#8a9098']; } catch (e) { }
+try { Object.assign(FMUS.Z, { lastlight: 'town_theme', rimefold: 'overworld_theme', rimedeep: 'cave_theme', riftheart: 'magical_theme' }); } catch (e) { }
+homeOf = wrap(homeOf, function (orig, id) { return ZONES[id] && ZONES[id].act === 5 ? 'lastlight' : orig(id); });
+// ---------- monsters ----------
+Object.assign(MONSTERS, {
+  frostraider: { name: 'Rimebound Raider', type: 'Humanoid', model: 'frostraider', life: 34, dmg: [8, 15], cold: [4, 8], ar: 115, def: 34, spd: 3.6, xp: 72, range: 1.5, cd: 1.1, style: 'slash', res: { cold: 60, fire: -20, pois: 20 }, ai: 'melee', rad: 0.45, trick: 'charge' },
+  rimefang: { name: 'Rimefang Stalker', type: 'Beast', model: 'rimefang', life: 30, dmg: [7, 13], cold: [3, 7], ar: 120, def: 26, spd: 5.0, xp: 68, range: 1.4, cd: 0.85, style: 'claw', res: { cold: 70, fire: -25 }, ai: 'melee', rad: 0.45, trick: 'pounce' },
+  riftmother: { name: 'The Rift-Mother', type: 'Spirit', model: 'riftmother', life: 720, dmg: [26, 46], cold: [10, 20], ar: 460, def: 140, spd: 2.9, xp: 30000, range: 3.6, cd: 1.4, style: 'slash', res: { cold: 75, fire: 20, light: 40, pois: 60, phys: 10 }, ai: 'boss', rad: 1.4, boss: true },
+});
+Object.assign(MODEL_PRESETS, {
+  frostraider: { bulk: 1.3, skin: '#6a7a8a', cloth: '#2a3440', head: 'helm', eyes: '#9fe8ff', weapon: 'axe', pauldrons: 'bone' },
+  rimefang: { bulk: 1.2, skin: '#8a98a8', cloth: '#3a4450', claws: true, eyes: '#9fe8ff', hunch: 0.4 },
+  riftmother: { scale: 2.4, bulk: 1.7, skin: '#8a80b8', cloth: '#3a3060', crystals: '#d0b0ff', eyes: '#e0c0ff', claws: true },
+});
+Object.assign(KK.MAP, {
+  frostraider: { src: 'OrcRaider', h: 2.05, keep: '*', slim: true, tint: '#a8bcd0', eyes: 0x9fe8ff, weapon: 'axe' },
+  rimefang: { src: 'Werewolf_Man', h: 2.15, keep: '*', slim: true, tint: '#b8c8dc', eyes: 0x9fe8ff },
+  riftmother: { src: 'FrostGolem', h: 6.2, keep: '*', slim: true, tint: '#b8a8e0', eyes: 0xe0c0ff, headS: 1 },
+});
+KK.byPreset = null;
+spawnMonster = wrap(spawnMonster, function (orig, z, kind, x, y, lvl, o) {
+  const m = orig(z, kind, x, y, lvl, o);
+  try { if (kind === 'riftmother' && m.rig && m.rig.root) { const s = glowSprite(0xb08aff, 5, m.rig.root, 0); s.position.set(0, 2.4, 0.1); s.material.opacity = 0.35; } } catch (e) { }
+  return m;
+});
+const A5_KINDS = {
+  rimefold: [['frostraider', 0.34], ['rimefang', 0.64], ['rimegolem', 0.8], ['prismshade', 1]],
+  rimedeep: [['rimegolem', 0.28], ['rimefang', 0.52], ['prismshade', 0.76], ['frostraider', 1]],
+};
+const a5Kind = id => { const t = Math.random(); return A5_KINDS[id].find(k => t <= k[1])[0]; };
+evKinds = wrap(evKinds, function (orig) { const id = G.zone && G.zone.id; return A5_KINDS[id] ? ['frostraider', 'rimefang', 'rimegolem'] : orig(); });
+RIFT_THEMES.rime = { name: 'Rime Rift', kinds: ['frostraider', 'rimefang', 'rimegolem', 'prismshade'] };
+try { WARBAND.ZONE.rimefold = ['rimegolem', 'frostraider']; WARBAND.ZONE.rimedeep = ['rimegolem'];
+  WARBAND.BAND.rimefold = { kind: 'frostraider', name: 'Jarl Hrimvald the Unthawed', mods: ['frostcaller', 'brutish'], escort: ['frostraider', 'frostraider', 'frostraider', 'rimefang', 'rimefang'], scale: 1.35, col: 0x9fe8ff };
+  WARBAND.n.frostraider = [3, 5]; WARBAND.n.rimefang = [2, 3]; } catch (e) { console.warn('act5 warband', e); }
+Object.assign(MINIBOSS, {
+  rimefold: { name: 'Skadi Coldwake', kind: 'rimefang', mods: ['swift', 'rimebound'], col: 0x9fe8ff },
+  rimedeep: { name: 'The Glacier Abbot', kind: 'rimegolem', mods: ['warded', 'frostcaller'], col: 0xb8d8ff },
+});
+// ---------- zones: borrow the Act II generators, then re-label ----------
+const A5_ALIAS = { lastlight: 'saltreach', rimefold: 'barrens', rimedeep: 'glass2', riftheart: 'throne' };
+const A5_LABEL = { 'To the Salt Barrens': 'To the Rimefold', 'To Saltreach': 'To Lastlight', 'Vaults of the Glass Choir': 'The Frostbound Hollow', 'Up to the Upper Vault': 'Up to the Rimefold',
+  'Approach the Prism Throne': 'Into the Cradle of Rifts', 'Back to the Lower Vault': 'Back to the Frostbound Hollow' };
+const A5_NPC = { 'Tamsin Glassburn': 'Smith Haldor', 'Mother Ilke': 'Sister Wynn', 'Harbour-Reeve Odo': 'Lampwarden Edda', 'Ser Coll': 'Watchman Brisk', 'Ser Wren': 'Watchman Tove', 'Captain Ysra Vane': 'Captain Rhosk' };
+const A5_LVL = { rimefold: 26, rimedeep: 24, riftheart: 25 };
+genSanctum = wrap(genSanctum, function (orig, z) {
+  const alias = A5_ALIAS[z.id]; if (!alias) return orig(z);
+  const real = z.id, seed = G.seed; z.id = alias; G.seed = seed + 15485;
+  try { if (alias === 'saltreach') genTown(z); else if (alias === 'barrens') genWild(z); else if (alias === 'glass2') genDungeon(z, 6); else orig(z); }
+  finally { z.id = real; G.seed = seed; }
+  const S = z.spec;
+  for (const o of S.objects) {
+    if (o.to === 'saltreach') o.to = 'lastlight'; else if (o.to === 'barrens') o.to = 'rimefold'; else if (o.to === 'throne') o.to = 'riftheart';
+    else if (o.to === 'glass2') o.to = 'rimedeep';
+    else if (o.to === 'glass1') { if (real === 'rimedeep') { o.to = 'rimefold'; o.entry = 'from_glass1'; } else o.to = 'rimedeep'; }
+    if (o.label && A5_LABEL[o.label]) o.label = A5_LABEL[o.label]; if (o.act) o.act = 5;
+  }
+  S.objects = S.objects.filter(o => !/^(lore|sigil|quest)/.test(o.k || ''));
+  for (const n of S.npcs) { n.act = 5; if (A5_NPC[n.name]) n.name = A5_NPC[n.name]; }
+  const KEEP = ['kind', 'x', 'z', 'lvl', 'n', 'champ', 'unique', 'boss'];
+  S.packs = S.packs.filter(P => !P.mini).map(P => P.boss ? P : Object.keys(P).every(k => KEEP.includes(k)) ? P : { kind: P.kind, x: P.x, z: P.z, lvl: P.lvl, n: P.n || 3 });
+  for (const P of S.packs) {
+    P.lvl = (P.lvl || 0) + (A5_LVL[real] || 0);
+    if (P.boss) { P.kind = 'riftmother'; continue; }
+    P.kind = a5Kind(A5_KINDS[real] ? real : 'rimedeep');
+  }
+  if (real === 'rimefold' && S.packs.length > 6) { // the Pale Huntress waits far from the entrance
+    const st = S.packs[0], far = S.packs.filter(P => !P.boss).sort((a, b) => Math.hypot(b.x - st.x, b.z - st.z) - Math.hypot(a.x - st.x, a.z - st.z))[1];
+    if (far) { far.special = 'huntress'; far.n = far.n || 4; }
+  }
+  return z;
+});
+spawnSpecialPack = wrap(spawnSpecialPack, function (orig, z, P) {
+  if (P.special !== 'huntress') return orig(z, P);
+  const s = spawnMonster(z, 'rimefang', P.x, P.z, P.lvl + 1, { name: 'Hroda, the Pale Huntress', unique: true, mods: ['swift', 'rimebound'], tag: 'huntress' }); s.rig.root.scale.multiplyScalar(1.3); s.life = s.maxLife = Math.round(s.maxLife * 1.8);
+  for (let i = 0; i < (P.n || 4); i++) spawnMonster(z, i % 2 ? 'frostraider' : 'rimefang', P.x + rnd(-2.5, 2.5), P.z + rnd(-2.5, 2.5), P.lvl, { minionOf: s });
+});
+TAG_KILL.huntress = () => { const p = G.player; if ((p.quests.huntress || 0) <= 1) { p.quests.huntress = 2; toast('Quest updated: Hroda, the Pale Huntress, is dead.', '#c9a463'); AudioSys.play('quest'); } };
+// ---------- the Rift-Mother: three phases ----------
+BOSS_INTRO.riftmother = ['The Rift-Mother uncoils from the ice. Every rift you ever sealed was one of her children...', '#c8a8ff'];
+function riftmotherLogic(m, dt) {
+  const p = G.player, zone = G.zone, hp = m.life / m.maxLife, lv = m.lvl; m.bossT = (m.bossT || 0) + dt; m.phase = m.phase || 1;
+  const iceF = () => ({ phys: irnd(m.dmg[0], m.dmg[1]), cold: irnd(lv * 2, lv * 4) });
+  const spiral = (n, waves) => { m.busy = 0.6; m.busyMax = 0.6; m.fired = true; m.anim.state = 'cast'; m.anim.cast = 0; AudioSys.play('frost', 0.8);
+    for (let w = 0; w < waves; w++) later(w * 0.3, () => { if (G.zone !== zone || m.dead) return; for (let i = 0; i < n; i++) { const a = i / n * TAU - m.bossT * 0.7 + w * 0.25; spawnProjectile({ kind: 'shard', team: 'm', owner: m, x: m.x, z: m.z, dx: Math.cos(a), dz: Math.sin(a), speed: 9, life: 2.4, y: 1.6, pkt: { cold: lv * 4, phys: lv } }); } }); };
+  // phase 2: she folds into the ice and three Rift Wounds must be closed
+  if (m.phase === 1 && hp < 0.6) { m.phase = 2; m.immune = true; const [cx, cz] = zone.bossCenter || [m.x, m.z]; FX.burst(m.x, 1.5, m.z, 0xb08aff, 90, 6); m.x = cx; m.z = cz - 2; FX.ring(m.x, m.z, 0xb08aff, 9, 1); AudioSys.play('roar'); G.shake = 0.5;
+    toast('The Rift-Mother folds into the ice. Close her three Rift Wounds!', '#c8a8ff'); m.wounds = [];
+    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.5, X = cx + Math.cos(a) * 7.5, Z = cz + Math.sin(a) * 7.5; const k = spawnMonster(zone, 'rimegolem', X, Z, lv - 1, { name: 'Rift Wound', champ: true, mods: ['frostcaller'], tag: 'riftwound' }); k.state = 'chase'; k.aggro = 40; m.wounds.push(k); FX.burst(X, 1, Z, 0xb08aff, 40, 4, { size: 0.5 }); }
+    m.shieldFx = glowSprite(0xb08aff, 8, m.rig.root, 2.4); m.shieldFx.material.opacity = 0.4; }
+  if (m.phase === 2) {
+    m.busy = 0.35; m.busyMax = 0.35; m.fired = true; m.anim.state = 'cast'; m.anim.cast = m.bossT % 1;
+    m.meteorT = (m.meteorT ?? 1) - 0.35; if (m.meteorT <= 0) { m.meteorT = 2.2; meteor(m, p.x + rnd(-1, 1), p.z + rnd(-1, 1), 0x9fe8ff, iceF); }
+    if (m.wounds.every(k => k.dead)) { m.phase = 3; m.immune = false; if (m.shieldFx) { m.shieldFx.parent.remove(m.shieldFx); m.shieldFx = null; } m.spd *= 1.2; m.busy = 0; FX.burst(m.x, 2, m.z, 0xb08aff, 140, 9, { size: 0.6 }); FX.ring(m.x, m.z, 0xb08aff, 10, 1); AudioSys.play('roar'); G.shake = 0.6; toast('The wounds are closed. The Rift-Mother tears free of the ice!', '#c8a8ff'); }
+    return 1;
+  }
+  if (m.phase === 3 && hp < 0.25) { m.phase = 4; m.spd *= 1.15; toast('The Rift-Mother splits the sky. Rifts open all around you!', '#e080ff'); AudioSys.play('roar'); G.shake = 0.7; }
+  const enr = m.phase === 4 ? 1.5 : m.phase === 3 ? 1.25 : 1;
+  m.slamT = (m.slamT ?? 3) - dt; m.novaT = (m.novaT ?? 7) - dt; m.spiralT = (m.spiralT ?? 5) - dt; m.callT = (m.callT ?? 12) - dt; m.rainT = (m.rainT ?? 4) - dt;
+  if (m.callT <= 0 && m.phase !== 4) { m.callT = 20; const alive = zone.monsters.filter(o => !o.dead && o.tag === 'riftspawn').length; for (let i = alive; i < 3; i++) { const a = Math.random() * TAU, X = m.x + Math.cos(a) * 4.5, Z = m.z + Math.sin(a) * 4.5; if (circleFree(X, Z, 0.5)) { const s = spawnMonster(zone, i % 2 ? 'rimefang' : 'prismshade', X, Z, lv - 2, { tag: 'riftspawn' }); s.state = 'chase'; s.aggro = 40; FX.burst(X, 1, Z, 0xb08aff, 30, 3); } } }
+  if (m.phase === 4 && m.rainT <= 0) { m.rainT = 3; for (let i = 0; i < 4; i++) meteor(m, p.x + rnd(-3.5, 3.5), p.z + rnd(-3.5, 3.5), 0xd0a0ff, iceF, 2, 1.2 + i * 0.15); }
+  if (m.slamT <= 0) { m.slamT = 5.5 / enr; bossSlam(m, 0x9fe8ff, iceF, 3.4); return enr; }
+  if (m.phase >= 3 && m.spiralT <= 0) { m.spiralT = 4.2 / enr; spiral(m.phase === 4 ? 16 : 12, m.phase === 4 ? 3 : 2); return enr; }
+  if (m.novaT <= 0) { m.novaT = 9 / enr; AudioSys.play('frost'); bossNova(m, 0x9fe8ff, 8.5, () => ({ cold: lv * 6, phys: lv * 2 }), { n: 10, kind: 'shard', speed: 9, pkt: () => ({ cold: lv * 4, phys: lv }) }); return enr; }
+  return enr;
+}
+BOSS_AI.riftmother = riftmotherLogic;
+BOSS_KILL.riftmother = function (m) {
+  const p = G.player, zone = G.zone, lvl = m.lvl; if ((p.quests.riftmother || 0) <= 1) p.quests.riftmother = 2; p.quests['riftmother#'] = (p.quests['riftmother#'] || 0) + 1;
+  zone.monsters.forEach(o => { if (!o.dead && (o.tag === 'riftspawn' || o.tag === 'riftwound')) killMonster(o, p); });
+  toast('The Rift-Mother shatters. The rifts of the march fall quiet!', '#d8c0ff'); AudioSys.play('quest'); FX.burst(m.x, 2, m.z, 0xc8a8ff, 260, 11, { size: 0.65, life: 1.6 }); FX.ring(m.x, m.z, 0xb08aff, 15, 1.5); G.shake = 0.8;
+  [genGear(lvl + 2, 380, 'unique'), genGear(lvl + 2, 380, 'unique'), genGear(lvl + 2, 320, 'set'), makeRune('drath'), makeRune(pick(['velk', 'drath'])), makeCharm(3, lvl)].forEach((it, i) => later(1.1 + i * 0.1, () => { if (G.zone === zone && it) spawnLoot(it, m.x, m.z, 0, 2.5); }));
+  for (let i = 0; i < 5; i++) spawnLoot(null, m.x, m.z, Math.round(lvl * irnd(70, 120)), 2.5);
+  later(1.5, () => { if (G.zone === zone) makeObject(zone, { k: 'portal', x: (zone.bossCenter || [m.x])[0], z: (zone.bossCenter || [0, m.z])[1] + 4, label: 'Rift to Lastlight', permanent: true }); }); saveGame();
+};
+// ---------- the way opens after the Ashen Sovereign ----------
+function a5Unlock(p, quiet) { if (!p || (p.quests.sovereign || 0) < 2 || p.wps.includes('lastlight')) return; p.wps.push('lastlight'); if (!quiet) later(14, () => toast('A lighthouse burns on the frozen northern coast. Lastlight sends word: the rifts are coming from the ice. Use any wayshrine.', '#a8d8ff')); }
+BOSS_KILL.sovereign = wrap(BOSS_KILL.sovereign, function (orig, m) { const r = orig(m); try { a5Unlock(G.player); } catch (e) { } return r; });
+changeZone = wrap(changeZone, function (orig, ...a) { const r = orig(...a); try { a5Unlock(G.player, true); } catch (e) { console.warn('act5 unlock', e); } return r; });
+// ---------- quests ----------
+QUESTS.push(
+  { id: 'huntress', act: 5, name: 'The Pale Huntress', giver: 'Lampwarden Edda', desc: ['Lampwarden Edda says a huntress named Hroda leads the Rimefang packs across the Rimefold, dragging survivors toward the rifts. Find her and end the hunt.', 'Hroda is dead. Return to Lampwarden Edda in Lastlight.', 'The Rimefold is quiet. The packs have scattered.'], reward: '4000 gold and a Grand Charm' },
+  { id: 'riftmother', act: 5, name: 'Mother of Rifts', giver: 'Lampwarden Edda', desc: ['Below the Rimefold lies the Frostbound Hollow, and below that the Cradle of Rifts, where something old and patient gives birth to every rift in the march. Go down and close it for good.', 'The Rift-Mother is gone. Bring word to Lastlight.', 'The rifts still open, but no new ones are born. The march can breathe.'], reward: 'Two skill points, five attribute points and the Lantern of Lastlight' },
+);
+UNIQUES.push(
+  { id: 'lastlantern', name: 'Lantern of Lastlight', base: 'hollowhelm', lvl: 42, noDrop: true, mods: { allSkills: 2, life: 120, resAll: 35, coldDmgPct: 40, defPct: 160 }, lore: 'It has burned on the tower for three hundred winters. Now it burns on you.' },
+  { id: 'cradlefang', name: 'Cradle-Fang', base: 'ashenblade', lvl: 38, mods: { ed: 240, coldMin: 14, coldMax: 34, ias: 20, life: 50 }, lore: 'A splinter of the first rift, sharp on every side.' },
+  { id: 'rimewall', name: 'The Rimewall', base: 'aegis', lvl: 37, mods: { defPct: 200, block: 18, resCold: 50, life: 80, thorns: 35 }, lore: 'The sea froze against it and gave up.' },
+  { id: 'whitewake', name: 'Whitewake Striders', base: 'marchboots', lvl: 36, mods: { frw: 35, resCold: 45, life: 60, dex: 18 }, lore: 'They leave no tracks in snow. They leave frost on stone.' },
+  { id: 'lullaby', name: 'The Rift-Mother\'s Lullaby', base: 'starstaff', lvl: 40, mods: { allSkills: 2, coldDmgPct: 50, fcr: 25, mana: 100 }, lore: 'Every rift you ever sealed was humming this tune.' },
+);
+questReward = wrap(questReward, function (orig, id) {
+  const r = orig(id); const p = G.player;
+  if (id === 'huntress') { p.gold += 4000; const c = makeCharm(3, 40); if (!p.inv.autoAdd(c)) spawnLoot(c, p.x, p.z); }
+  if (id === 'riftmother') { p.skillPts += 2; p.statPts += 5; const u = UNIQUES.find(x => x.id === 'lastlantern'); const it = newItem(u.base, { ilvl: 44 }); makeUnique(it, u); if (!p.inv.autoAdd(it)) spawnLoot(it, p.x, p.z); recalc(p); }
+  return r;
+});
+{ const Q = { id: 'thaw', act: 5, name: 'Break the Raiders', giver: 'Lampwarden Edda', kinds: ['frostraider'], need: 40, what: 'rimebound raiders', where: 'in the Rimefold', reward: '4000 gold and a legendary item', give: p => { p.gold += 4000; return [genGear(p.level + 1, 300, 'unique')]; } };
+  SIDEQ.push(Q); const q = { id: Q.id, act: 5, name: Q.name, giver: Q.giver, desc: ['', `Done. Return to ${Q.giver}.`, `${Q.name}: finished.`], reward: Q.reward, side: true };
+  Object.defineProperty(q.desc, 0, { get() { const p = G.player, n = p ? Math.min(Q.need, qCount(p, Q.id)) : 0; return `Slay ${Q.need} ${Q.what} ${Q.where}. (${n} of ${Q.need})`; } }); QUESTS.push(q); }
+// ---------- what the people of Lastlight say ----------
+const A5_LINES = {
+  smith: ['Haldor. Ice gets into the steel and makes it sing when it breaks. Bring me what the Hollow coughs up and I will make it quiet.', 'Every blade I sell comes back chipped. The ones that come back at all.'],
+  healer: ['Frostbite first. Hold still. You will want those fingers later.', 'Warm water, slowly. Too fast and the cold rushes to the heart.'],
+  elder: ['The lamp on this tower has never gone out. Ships stopped coming long ago, but the rifts come, and they hate the light.', 'Every rift you sealed in the south was born up here, under the ice. Something down there is still giving birth.'],
+  guard: ['Rimefangs hunt in the whiteout. When the wind drops, they are already close.', 'If the ice sings under your feet, run. The Hollow is breathing.'],
+  captain: ['Captain Rhosk. My soldiers came north for the pay and stayed for the view. Hire one before they freeze.', 'We keep the lamp burning and the gate shut. You get to do the interesting part.'],
+};
+UI.dialog = wrap(UI.dialog, function (orig, n) { orig.call(this, n); try { const L = n.act === 5 && A5_LINES[n.role]; if (L) { const el = $('#pDialog .dlg > p'); if (el) el.textContent = LANGX.tr(pick(L)); } } catch (e) { } });
+UI.renderWay = wrap(UI.renderWay, function (orig, ...a) { const r = orig.apply(this, a); try { $('#pWay').querySelectorAll('small').forEach(s => { if (/^undefined/.test(s.textContent)) s.textContent = s.textContent.replace('undefined', 'V'); }); } catch (e) { } return r; });
+// ---------- a story scene after the Rift-Mother ----------
+try {
+  STORY.BOSS.riftmother = 'act5'; STORY.ORDER.push('act5'); STORY.TITLE.act5 = ['Act V', 'Actul V'];
+  STORY.PAGES.act5 = [{ art: 'prism', en: ['The Rift-Mother breaks apart like spring ice, and the Cradle goes dark and silent.', 'Far to the south, in Cinderwatch, a half-open rift flickers once and closes on its own.', 'The lamp of Lastlight burns on. For the first time in three hundred winters, nothing in the ice is looking back at it.'],
+    ro: ['Mama Rifturilor se sparge ca gheața primăvara, iar Leagănul se face întunecat și tăcut.', 'Departe, în sud, la Cinderwatch, un rift pe jumătate deschis pâlpâie o dată și se închide singur.', 'Lampa din Lastlight arde mai departe. Pentru prima dată în trei sute de ierni, nimic din gheață nu se mai uită înapoi la ea.'] }];
+} catch (e) { console.warn('act5 story', e); }
+// ---------- Romanian ----------
+try {
+  const RO5 = {
+    'A lighthouse at the edge of the frozen sea': 'Un far la marginea mării înghețate', 'Ice, wind and old wreckage': 'Gheață, vânt și epave vechi', 'Where the rifts are born': 'Unde se nasc rifturile', 'Lair of the Rift-Mother': 'Bârlogul Mamei Rifturilor',
+    'To the Rimefold': 'Spre Rimefold', 'To Lastlight': 'Spre Lastlight', 'The Frostbound Hollow': 'The Frostbound Hollow', 'Up to the Rimefold': 'Sus, în Rimefold', 'Into the Cradle of Rifts': 'Intră în Leagănul Rifturilor', 'Back to the Frostbound Hollow': 'Înapoi în Frostbound Hollow', 'Rift to Lastlight': 'Rift spre Lastlight',
+    'The Pale Huntress': 'Vânătoarea Palidă', 'Mother of Rifts': 'Mama Rifturilor', 'Break the Raiders': 'Zdrobește jefuitorii',
+    'Lampwarden Edda says a huntress named Hroda leads the Rimefang packs across the Rimefold, dragging survivors toward the rifts. Find her and end the hunt.': 'Lampwarden Edda spune că o vânătoare pe nume Hroda conduce haitele Rimefang prin Rimefold și târăște supraviețuitorii spre rifturi. Găsește-o și pune capăt vânătorii.',
+    'Hroda is dead. Return to Lampwarden Edda in Lastlight.': 'Hroda e moartă. Întoarce-te la Lampwarden Edda în Lastlight.', 'The Rimefold is quiet. The packs have scattered.': 'Rimefold e liniștit. Haitele s-au risipit.',
+    'Below the Rimefold lies the Frostbound Hollow, and below that the Cradle of Rifts, where something old and patient gives birth to every rift in the march. Go down and close it for good.': 'Sub Rimefold se află Frostbound Hollow, iar sub el Leagănul Rifturilor, unde ceva vechi și răbdător naște fiecare rift din ținut. Coboară și închide-l pentru totdeauna.',
+    'The Rift-Mother is gone. Bring word to Lastlight.': 'Mama Rifturilor nu mai e. Du vestea în Lastlight.', 'The rifts still open, but no new ones are born. The march can breathe.': 'Rifturile încă se deschid, dar nu se mai nasc altele noi. Ținutul poate respira.',
+    '4000 gold and a Grand Charm': '4000 de aur și un Grand Charm', 'Two skill points, five attribute points and the Lantern of Lastlight': 'Două puncte de skill, cinci puncte de atribute și Lantern of Lastlight', '4000 gold and a legendary item': '4000 de aur și un item legendar',
+    'Speak with Lampwarden Edda in Lastlight.': 'Vorbește cu Lampwarden Edda în Lastlight.',
+    'The Rift-Mother uncoils from the ice. Every rift you ever sealed was one of her children...': 'Mama Rifturilor se desfășoară din gheață. Fiecare rift pe care l-ai sigilat vreodată a fost un copil de-al ei...',
+    'The Rift-Mother folds into the ice. Close her three Rift Wounds!': 'Mama Rifturilor se strânge în gheață. Închide-i cele trei Răni de Rift!',
+    'The wounds are closed. The Rift-Mother tears free of the ice!': 'Rănile s-au închis. Mama Rifturilor se smulge din gheață!',
+    'The Rift-Mother splits the sky. Rifts open all around you!': 'Mama Rifturilor despică cerul. Rifturile se deschid peste tot în jurul tău!',
+    'The Rift-Mother shatters. The rifts of the march fall quiet!': 'Mama Rifturilor se sparge. Rifturile ținutului tac!',
+    'Quest updated: Hroda, the Pale Huntress, is dead.': 'Misiune actualizată: Hroda, Vânătoarea Palidă, e moartă.',
+    'A lighthouse burns on the frozen northern coast. Lastlight sends word: the rifts are coming from the ice. Use any wayshrine.': 'Un far arde pe coasta înghețată din nord. Lastlight trimite vorbă: rifturile vin din gheață. Folosește orice altar de drum.',
+    'It has burned on the tower for three hundred winters. Now it burns on you.': 'A ars pe turn trei sute de ierni. Acum arde pe tine.', 'A splinter of the first rift, sharp on every side.': 'O așchie din primul rift, ascuțită pe toate părțile.',
+    'The sea froze against it and gave up.': 'Marea a înghețat lovindu-se de el și s-a dat bătută.', 'They leave no tracks in snow. They leave frost on stone.': 'Nu lasă urme în zăpadă. Lasă brumă pe piatră.', 'Every rift you ever sealed was humming this tune.': 'Fiecare rift pe care l-ai sigilat fredona melodia asta.',
+    'Haldor. Ice gets into the steel and makes it sing when it breaks. Bring me what the Hollow coughs up and I will make it quiet.': 'Haldor. Gheața intră în oțel și îl face să cânte când se rupe. Adu-mi ce scuipă Hollow și îl fac să tacă.',
+    'Every blade I sell comes back chipped. The ones that come back at all.': 'Fiecare lamă pe care o vând se întoarce știrbită. Cele care se mai întorc.',
+    'Frostbite first. Hold still. You will want those fingers later.': 'Întâi degerăturile. Stai nemișcat. O să-ți trebuiască degetele mai târziu.', 'Warm water, slowly. Too fast and the cold rushes to the heart.': 'Apă caldă, încet. Prea repede și frigul fuge la inimă.',
+    'The lamp on this tower has never gone out. Ships stopped coming long ago, but the rifts come, and they hate the light.': 'Lampa din turnul ăsta nu s-a stins niciodată. Corăbiile nu mai vin de mult, dar rifturile vin, și urăsc lumina.',
+    'Every rift you sealed in the south was born up here, under the ice. Something down there is still giving birth.': 'Fiecare rift pe care l-ai sigilat în sud s-a născut aici, sub gheață. Ceva de acolo încă naște.',
+    'Rimefangs hunt in the whiteout. When the wind drops, they are already close.': 'Rimefangs vânează în viscol. Când se oprește vântul, sunt deja aproape.', 'If the ice sings under your feet, run. The Hollow is breathing.': 'Dacă gheața cântă sub picioarele tale, fugi. Hollow respiră.',
+    'Captain Rhosk. My soldiers came north for the pay and stayed for the view. Hire one before they freeze.': 'Căpitanul Rhosk. Soldații mei au venit în nord pentru bani și au rămas pentru priveliște. Angajează unul până nu îngheață.',
+    'We keep the lamp burning and the gate shut. You get to do the interesting part.': 'Noi ținem lampa aprinsă și poarta închisă. Ție îți rămâne partea interesantă.',
+    'Rime Rift': 'Rift de gheață', 'Act V': 'Actul V',
+  };
+  for (const [k, v] of Object.entries(RO5)) LANGX.map.set(k, v);
+  Object.assign(RO_WHAT, { 'rimebound raiders': 'rimebound raiders' }); Object.assign(RO_WHERE, { 'in the Rimefold': 'în Rimefold' });
+} catch (e) { console.warn('act5 ro', e); }
+window.__A5 = { riftmotherLogic, a5Unlock, A5_KINDS };
 // ===================== v88: dedicated server mode =====================
 // The same game, opened by the server (server/hollowmarch-server.js) with ?srv=world or ?srv=keep&z=<map>&dk=<d.T>.
 // - srv=world: the always-on world relay ("hub"). It has no hero anyone sees; players who are the hub hand it over to it.
