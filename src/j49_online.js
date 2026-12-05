@@ -94,7 +94,7 @@ function worldRoster() { const me = worldMe(); const list = srvOn() ? [] : [[ONL
 function worldHubTick(dt) {
   const now = Date.now(); for (const [id, P] of ONL.players) if (now - P.seen > 15000) worldDrop(id);
   ONL.sendT -= dt; if (ONL.sendT > 0) return; ONL.sendT = 0.2; ONL.rosT -= 0.2;
-  const me = { id: ONL.myId, ...worldMe(), fx: fxTake('w') }, all = srvOn() && SRV.mode === 'world' ? [...ONL.players.values()] : [me, ...ONL.players.values()];
+  const me = { id: ONL.myId, ...worldMe(), fx: fxTake('w') }, all = srvOn() && SRV.mode === 'world' && !SRV.z ? [...ONL.players.values()] : [me, ...ONL.players.values()];
   const roster = ONL.rosT <= 0 ? worldRoster() : null; if (roster) ONL.rosT = 2;
   const au = worldKeepers(all);
   for (const [id, P] of ONL.players) { const pos = shareZ(P.zn) ? all.filter(o => o.id !== id && !o.sv && o.zn === P.zn && (isTownZ(o.zn) || (o.dk || '') === (P.dk || ''))).map(worldPos) : []; const ak = P.zn + '#' + (P.dk || ''); ONL.tx.send(id, { t: 'w', sv: srvOn() ? 1 : undefined, p: pos, pl: roster || undefined, au: au[ak] && au[ak] !== '-' ? au[ak] : '' }); }
