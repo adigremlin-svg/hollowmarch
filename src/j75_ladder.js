@@ -32,7 +32,7 @@ const LADDER = {
     else if (this.err && !this.rows) body = `<div class="lsub">${this.err === 'permission-denied' ? tr('The leaderboard is not switched on yet.') : tr('The leaderboard could not be reached.')}</div>`;
     else if (!this.rows) body = `<div class="lsub">${tr('Loading…')}</div>`;
     else {
-      const rows = this.rows.filter(r => r.n && r.l).sort((a, b) => (b.l - a.l) || ((b.pg || 0) - (a.pg || 0)) || ((b.xp || 0) - (a.xp || 0)));
+      const rows = this.rows.filter(r => r.n && r.l && (!this.cls || r.c === this.cls)).sort((a, b) => (b.l - a.l) || ((b.pg || 0) - (a.pg || 0)) || ((b.xp || 0) - (a.xp || 0)));
       const on = rows.filter(r => now - (r.at || 0) < 180000).length;
       body = `<div class="lsub">${rows.length} ${tr('heroes')} · <span class="ldot"></span>${on} ${tr('playing now')}${me ? '' : ' · ' + tr('Sign in with Google on the title screen to appear here.')}</div><div class="lwrap"><table class="ltab">` + rows.map((r, i) => {
         const live = now - (r.at || 0) < 180000, D = DIFFS[r.dm || 0] || DIFFS[0];
