@@ -174,3 +174,7 @@ killMonster = wrap(killMonster, function (orig, m, src, ...a) { const was = !m.d
 simStep = wrap(simStep, function (orig, dt, ...a) { const r = orig(dt, ...a); try { D3F.ekT = (D3F.ekT || 0) - dt; if (D3F.ekT <= 0 && !inTitle && G.player) { D3F.ekT = 1; const p = G.player, k = D3F.echoes(p).map(i => i.echo + i.elvl).join(); if (k !== D3F._ek) { D3F._ek = k; recalc(p); } } } catch (e) { } return r; });
 window.__D3F = D3F; window.__ECHO = ECHO;
 D3F.dbg = { dm: (...a) => damageMonster(...a), dp: (...a) => damagePlayer(...a), km: (...a) => killMonster(...a), uo: o => useObject(o), fx: (...a) => UI.floatText(...a) };
+// v101: the game version, clearly at the top of the menu (under its title; the menu layout is rebuilt on first open)
+setInterval(() => { try { const m = document.getElementById('menu'); if (!m || m.hidden) return; const h = m.querySelector('.box h2'); if (!h) return; let d = document.getElementById('mVer');
+  if (!d) { d = document.createElement('span'); d.id = 'mVer'; d.style.cssText = 'display:block;font:600 14px Cinzel,serif;color:#e8d8b0;margin-top:2px;letter-spacing:.5px'; }
+  if (d.parentNode !== h) h.appendChild(d); const t = (ro() ? 'Versiunea jocului: ' : 'Game version: ') + HM_VERSION; if (d.textContent !== t) d.textContent = t; } catch (e) { } }, 300);
