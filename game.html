@@ -5857,7 +5857,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v97';
+const HM_VERSION = 'v98';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -6831,21 +6831,27 @@ function worldTransport(ev) {
       if (m.bye) { if (hub) ev.leave(m.f); else ev.lost(); return; }
       ev.msg(hub ? m.f : 'hub', m.d); };
     bc.postMessage({ ping: 1, f: me }); setTimeout(() => { if (!decided && !closed) { decided = true; hub = true; ev.role(true, me); } }, 350);
-    return { send(to, d) { if (closed) return; bc.postMessage({ f: me, t: hub ? to : hubId, d }); }, close() { if (closed) return; closed = true; if (hub) for (const id of ONL.players.keys()) bc.postMessage({ f: me, t: id, bye: 1 }); else if (hubId) bc.postMessage({ f: me, t: hubId, bye: 1 }); bc.close(); } };
+    // v98 direct player-to-player links (test stand-in for PeerJS data channels)
+    const bd = new BroadcastChannel('hmdirect'), dl = new Map();
+    const mk = id => { const h = {}; const c = { peer: id, open: true, on(e, fn) { (h[e] = h[e] || []).push(fn); if (e === 'open') setTimeout(fn, 0); }, send(d) { if (!closed && c.open) bd.postMessage({ f: me, t: id, d }); }, close() { if (!c.open) return; c.open = false; dl.delete(id); bd.postMessage({ f: me, t: id, x: 1 }); (h.close || []).forEach(fn => fn()); }, _e(e, x) { (h[e] || []).forEach(fn => fn(x)); } }; dl.set(id, c); return c; };
+    bd.onmessage = e => { const m = e.data; if (closed || m.t !== me) return; let c = dl.get(m.f); if (m.x) { if (c) { c.open = false; dl.delete(m.f); c._e('close'); } return; } if (!c) { c = mk(m.f); ev.direct && ev.direct(c); } c._e('data', m.d); };
+    return { dial(id) { return dl.get(id) || mk(id); }, send(to, d) { if (closed) return; bc.postMessage({ f: me, t: hub ? to : hubId, d }); }, close() { if (closed) return; for (const c of [...dl.values()]) c.close(); bd.close(); closed = true; if (hub) for (const id of ONL.players.keys()) bc.postMessage({ f: me, t: id, bye: 1 }); else if (hubId) bc.postMessage({ f: me, t: hubId, bye: 1 }); bc.close(); } };
   }
   const conns = new Map(); let peer = null, closed = false, hub = false;
   const bind = (id, c) => { conns.set(id, c); c.on('data', d => { if (!closed) ev.msg(hub ? id : 'hub', d); }); c.on('close', () => { conns.delete(id); if (closed) return; if (hub) ev.leave(id); else ev.lost(); }); c.on('error', () => { }); };
   netLoadPeer().then(() => {
     if (closed) return;
     const asClient = () => { try { peer && peer.destroy(); } catch (e) { } peer = new Peer({ debug: 0 });
+      peer.on('connection', c => { if (c.metadata && c.metadata.d && ev.direct) ev.direct(c); else try { c.close(); } catch (e) { } });
       peer.on('open', id => { if (closed) return; const c = peer.connect(HUBID, { reliable: true, serialization: 'json' }); c.on('open', () => { hub = false; bind('hub', c); ev.role(false, id); }); setTimeout(() => { if (!conns.size && !closed) ev.lost(); }, 12000); });
       peer.on('error', e => { if (closed) return; if (e.type === 'peer-unavailable') ev.lost(); else ev.error(e); }); };
     peer = new Peer(HUBID, { debug: 0 });
-    peer.on('open', id => { if (closed) return; hub = true; ev.role(true, id); peer.on('connection', c => c.on('open', () => { if (conns.size >= 60) { c.close(); return; } bind(c.peer, c); ev.join(c.peer); })); });
+    peer.on('open', id => { if (closed) return; hub = true; ev.role(true, id); peer.on('connection', c => { if (c.metadata && c.metadata.d) { if (ev.direct) ev.direct(c); return; } c.on('open', () => { if (conns.size >= 60) { c.close(); return; } bind(c.peer, c); ev.join(c.peer); }); }); });
     peer.on('error', e => { if (closed) return; if (e.type === 'unavailable-id') asClient(); else if (!hub) ev.error(e); });
     peer.on('disconnected', () => { if (!closed && hub) try { peer.reconnect(); } catch (e) { } });
   }).catch(e => ev.error(e));
-  return { send(to, d) { const c = conns.get(hub ? to : 'hub'); if (c && c.open) try { c.send(d); } catch (e) { } }, close() { closed = true; for (const c of conns.values()) try { c.close(); } catch (e) { } try { peer && peer.destroy(); } catch (e) { } } };
+  return { dial(id) { if (closed || !peer || peer.destroyed) return null; try { return peer.connect(id, { reliable: false, serialization: 'json', metadata: { d: 1 } }); } catch (e) { return null; } },
+    send(to, d) { const c = conns.get(hub ? to : 'hub'); if (c && c.open) try { c.send(d); } catch (e) { } }, close() { closed = true; for (const c of conns.values()) try { c.close(); } catch (e) { } try { peer && peer.destroy(); } catch (e) { } } };
 }
 
 // ---- connect / disconnect ----
@@ -6858,6 +6864,7 @@ function onlineStart() {
     lost: () => { onlineStop(true); if (ONL.want) { clearTimeout(ONL.retryT); ONL.retryT = setTimeout(() => { if (ONL.want && G.player && !inTitle) onlineStart(); }, typeof SRV !== 'undefined' && SRV.on ? 300 + Math.random() * 500 : 1500 + Math.random() * 3000); } },
     error: e => { console.warn('online', e && e.type); onlineStop(true); if (ONL.want) { clearTimeout(ONL.retryT); ONL.retryT = setTimeout(() => { if (ONL.want && G.player && !inTitle) onlineStart(); }, typeof SRV !== 'undefined' && SRV.on ? 3000 : 20000); } },
     msg: (from, d) => ONL.hub ? worldHubMsg(from, d) : worldClientMsg(d),
+    direct: c => { try { dirAccept(c); } catch (e) { } },
   });
 }
 function onlineStop(keepWant) {
@@ -10172,6 +10179,102 @@ try {
   Object.assign(RO_WHAT, { 'rimebound raiders': 'rimebound raiders' }); Object.assign(RO_WHERE, { 'in the Rimefold': 'în Rimefold' });
 } catch (e) { console.warn('act5 ro', e); }
 window.__A5 = { riftmotherLogic, a5Unlock, A5_KINDS };
+// ===================== v98: smoother online play =====================
+// 1. Direct links: heroes on the same map send their moves straight to each other (15 times a second) instead of
+//    through the server, so a friend next to you moves without the round trip to the server.
+// 2. Other heroes are predicted a little ahead along their last movement, so they glide instead of stepping.
+// 3. Shared maps fill with the same monsters for everyone (seeded by map, difficulty and Torment), and when the
+//    server takes over a map you are already on, it adopts your monsters (where they stand, their life, who is
+//    dead) instead of starting the map again.
+const DIR = { conns: new Map(), st: new Map(), want: new Set(), tried: {}, sendT: 0, applying: false, HZ: 15, FRESH: 700 };
+const dirKey = (n, c) => (n || '') + '|' + (c || '');
+function dirAccept(c) {
+  const id = c.peer; const old = DIR.conns.get(id); if (old && old !== c) try { old.close(); } catch (e) { }
+  DIR.conns.set(id, c);
+  c.on('data', d => { try { dirIn(id, d); } catch (e) { } });
+  c.on('close', () => { if (DIR.conns.get(id) === c) DIR.conns.delete(id); });
+  c.on('error', () => { if (DIR.conns.get(id) === c) DIR.conns.delete(id); });
+}
+function dirIn(id, d) {
+  if (!d || d.t !== 'ds' || !G.zone || d.zn !== G.zone.id) return;
+  DIR.st.set(dirKey(d.n, d.c), { h: d, at: performance.now() });
+  DIR.applying = true;
+  try { for (const g of [...NET.ghosts.values(), ...ONL.ghosts.values(), ...[...NET.peers.values()].map(P => P.g)]) if (g && dirKey(g.name, g.cls) === dirKey(d.n, d.c)) netGhostState(g, d); }
+  finally { DIR.applying = false; }
+}
+function dirTick(dt) {
+  if (!ONL.on || !ONL.tx || !G.zone || !G.player || inTitle || (typeof SRV !== 'undefined' && SRV.on)) { if (DIR.conns.size) dirCloseAll(); return; }
+  const now = performance.now();
+  for (const [id, c] of DIR.conns) if (!DIR.want.has(id)) { try { c.close(); } catch (e) { } DIR.conns.delete(id); }
+  for (const id of DIR.want) { if (DIR.conns.has(id) || !(ONL.myId < id) || now - (DIR.tried[id] || 0) < 6000) continue; DIR.tried[id] = now;
+    const c = ONL.tx.dial && ONL.tx.dial(id); if (c) dirAccept(c); }
+  DIR.sendT -= dt; if (DIR.sendT > 0 || !DIR.conns.size) return; DIR.sendT = 1 / DIR.HZ;
+  const p = G.player, msg = { t: 'ds', zn: G.zone.id, n: p.name, c: p.cls, lv: p.level, x: r1(p.x), z: r1(p.z), r: Math.round(p.rot * 100) / 100, ...netAnimOut(p.anim), lf: Math.round(p.life), lm: Math.round(p.S.maxLife), d: p.dead ? 1 : 0 };
+  for (const c of DIR.conns.values()) if (c.open) try { c.send(msg); } catch (e) { }
+}
+function dirCloseAll() { for (const c of DIR.conns.values()) try { c.close(); } catch (e) { } DIR.conns.clear(); DIR.want.clear(); }
+// heroes the world relay puts on my map (same difficulty) are the ones to link with
+worldApplyPos = wrap(worldApplyPos, function (orig, list) { try { DIR.want = new Set((list || []).filter(h => h && h.i && h.i !== ONL.myId).map(h => h.i)); } catch (e) { } return orig(list); });
+onlineStop = wrap(onlineStop, function (orig, ...a) { dirCloseAll(); return orig(...a); });
+simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); try { dirTick(dt); } catch (e) { } return r; });
+
+// ---- ghosts: direct moves win over relayed ones, and every ghost is predicted along its movement ----
+const DPOS = ['x', 'z', 'r', 'a', 'k', 'sy', 'sp', 'd'];
+netGhostState = wrap(netGhostState, function (orig, g, h) {
+  if (!DIR.applying && g && h) { const s = DIR.st.get(dirKey(g.name, g.cls)); if (s && performance.now() - s.at < DIR.FRESH) { h = Object.assign({}, h); for (const k of DPOS) if (s.h[k] !== undefined) h[k] = s.h[k]; } }
+  const ox = g.tx, oz = g.tz, r = orig(g, h), now = performance.now();
+  if (g.tx !== ox || g.tz !== oz) { const dtA = g._lt ? (now - g._lt) / 1000 : 0;
+    if (dtA > 0.02 && dtA < 0.7 && ox !== undefined) { let vx = (g.tx - ox) / dtA, vz = (g.tz - oz) / dtA; const sp = Math.hypot(vx, vz); if (sp > 14) { vx *= 14 / sp; vz *= 14 / sp; } g.vx = vx; g.vz = vz; } else { g.vx = 0; g.vz = 0; }
+    g._lt = now; }
+  else if (g._lt && now - g._lt > 250) { g.vx = 0; g.vz = 0; }
+  if (g.as === 'idle' || g.d) { g.vx = 0; g.vz = 0; }
+  return r;
+});
+netGhostTick = wrap(netGhostTick, function (orig, g, dt) {
+  if (!g || !g.vx && !g.vz || !g._lt) return orig(g, dt);
+  const age = Math.min(0.3, (performance.now() - g._lt) / 1000 + 0.08), tx = g.tx, tz = g.tz;
+  g.tx = tx + g.vx * age; g.tz = tz + g.vz * age;
+  try { return orig(g, dt); } finally { g.tx = tx; g.tz = tz; }
+});
+
+// ---- the same monsters on a shared map for everyone ----
+function smoothHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function sharedRandom(id, salt, fn) {
+  if (!id || !shareZ(id) || isTownZ(id) || id === 'rift' || !G.player || !(ONL.on || ONL.want || (typeof SRV !== 'undefined' && SRV.on))) return fn();
+  const p = G.player, R = RNG((smoothHash(id + '#' + (p.difficulty || 0) + '.' + (p.torment || 0) + salt) ^ TOWN_SEED) >>> 0), mr = Math.random; Math.random = R;
+  try { return fn(); } finally { Math.random = mr; }
+}
+generateZone = wrap(generateZone, function (orig, id) { return sharedRandom(id, '#g', () => orig(id)); });
+populateZone = wrap(populateZone, function (orig, z) { return sharedRandom(z && z.id, '#p', () => orig(z)); });
+spawnMonster = wrap(spawnMonster, function (orig, z, kind, x, y, ...a) { const m = orig(z, kind, x, y, ...a); if (m && m.sx === undefined) { m.sx = x; m.sz = y; } return m; });
+
+// ---- the server adopts the monsters you already have when it takes your map ----
+const adoptKey = (kind, x, z) => kind + '|' + Math.round(x * 2) + '|' + Math.round(z * 2);
+netGuestMsg = wrap(netGuestMsg, function (orig, d) {
+  if (!(d && (d.t === 'welcome' || (d.t === 'zone' && d.zk !== NET.zk)) && NET.auto && G.zone && d.id === G.zone.id)) return orig(d);
+  let list = []; try { list = G.zone.monsters.filter(m => !m.puppet && !m.thrall && m.sx !== undefined).map(m => [m.kind, r1(m.sx), r1(m.sz), r1(m.x), r1(m.z), m.dead ? -1 : Math.round(m.life / Math.max(1, m.maxLife) * 1000) / 1000]); } catch (e) { list = []; }
+  const r = orig(d);
+  if (list.length && NET.tx) try { NET.tx.send('host', { t: 'adopt', zk: NET.zk, m: list }); } catch (e) { }
+  return r;
+});
+netHostMsg = wrap(netHostMsg, function (orig, id, d) {
+  if (d && d.t === 'adopt') { try { if (typeof SRV !== 'undefined' && SRV.on && SRV.fresh && d.zk === NET.zk && Array.isArray(d.m)) srvAdopt(d.m); } catch (e) { console.warn('adopt', e); } return; }
+  if (d && d.t === 'hello' && typeof SRV !== 'undefined' && SRV.on && SRV.fresh && !SRV.freshT) SRV.freshT = setTimeout(() => { SRV.fresh = false; }, 15000);
+  return orig(id, d);
+});
+function srvAdopt(list) {
+  SRV.fresh = false; const z = G.zone, by = new Map();
+  for (const m of z.monsters) { if (m.dead || m.puppet || m.sx === undefined) continue; const k = adoptKey(m.kind, m.sx, m.sz); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
+  const gone = new Set(); let moved = 0;
+  for (const [kind, sx, sz, x, zz, life] of list) { const L = by.get(adoptKey(kind, sx, sz)); const m = L && L.shift(); if (!m) continue;
+    if (life < 0) { gone.add(m); continue; }
+    if (isFinite(x) && isFinite(zz)) { m.x = x; m.z = zz; if (m.mesh) m.mesh.position.set(x, 0, zz); }
+    if (life > 0 && life <= 1) m.life = Math.max(1, Math.min(m.life, Math.round(m.maxLife * life))); moved++; }
+  if (gone.size) { for (const m of gone) { if (m.mesh) z.group.remove(m.mesh); } z.monsters = z.monsters.filter(m => !gone.has(m)); }
+  for (const P of NET.peers.values()) { if (P.known.size) NET.tx.send(P.id, { t: 'snap', zk: NET.zk, m: [], g: [...P.known] }); P.known.clear(); }
+  console.info('[srv] adopted the map:', moved, 'monsters kept,', gone.size, 'already dead');
+}
+window.__DIR = DIR;
 // ===================== v88: dedicated server mode =====================
 // The same game, opened by the server (server/hollowmarch-server.js) with ?srv=world or ?srv=keep&z=<map>&dk=<d.T>.
 // - srv=world: the always-on world relay ("hub"). It has no hero anyone sees; players who are the hub hand it over to it.
@@ -10199,7 +10302,7 @@ function srvBegin() {
     const [d, T] = SRV.dk.split('.').map(v => +v || 0); p.difficulty = d; p.maxDiff = Math.max(d, 2); p.torment = T;
     ensureStash(p); beginGame(p);
     G.summons.forEach(s => scene.remove(s.mesh)); G.summons = [];
-    if (SRV.mode === 'keep' && ZONES[SRV.z] && SRV.z !== 'rift') changeZone(SRV.z, 'start');
+    if (SRV.mode === 'keep' && ZONES[SRV.z] && SRV.z !== 'rift') { changeZone(SRV.z, 'start'); SRV.fresh = true; }
     p.dead = true; SRV.ready = true; console.info('[srv] ready', SRV.mode, G.zone && G.zone.id, SRV.dk);
   } catch (e) { SRV.err = String(e && e.stack || e); console.error('[srv] begin', e); }
   let last = performance.now();
@@ -10207,8 +10310,21 @@ function srvBegin() {
     if (!G.player || !G.zone || inTitle) return; G.player.dead = true; G.paused = false;
     try { for (let t = dt; t > 1e-4; t -= 0.05) simStep(Math.min(0.05, t)); } catch (e) { console.warn('[srv] tick', e); } }, Math.round(1000 / SRV.hz));
 }
+// v98: a warm keeper switches maps in place (no page load): the server program keeps a keeper open in town and points it
+// at a map as soon as a player enters it. z = '' sends it back to town, idle.
+function srvRetarget(z, dk) {
+  try {
+    if (NET.on()) netQuit(); const p = G.player; if (!p) return false;
+    SRV.z = z && ZONES[z] && z !== 'rift' ? z : ''; SRV.dk = dk || '0.0';
+    const [d, T] = SRV.dk.split('.').map(v => +v || 0); p.difficulty = d; p.maxDiff = Math.max(d, 2); p.torment = T;
+    for (const k in G.zones) { const Z = G.zones[k]; if (Z && Z.group) scene.remove(Z.group); } G.zones = {}; G.zone = null;
+    changeZone(SRV.z || 'town', 'start'); p.dead = true;
+    SRV.fresh = !!SRV.z; clearTimeout(SRV.freshT); SRV.freshT = 0; ONL.zt = 1; ONL.sendT = 0;
+    console.info('[srv] now keeping', SRV.z || '(idle)', SRV.dk); return true;
+  } catch (e) { SRV.err = String(e && e.stack || e); console.error('[srv] retarget', e); return false; }
+}
 // status for the server program
-window.__SRV = { SRV, fake(id, o) { if (SRV.on) ONL.players.set(id, { ...o, id, seen: Date.now() }); }, info() { const humans = [...ONL.players.values()].filter(P => !P.sv);
+window.__SRV = { SRV, retarget: srvRetarget, fake(id, o) { if (SRV.on) ONL.players.set(id, { ...o, id, seen: Date.now() }); }, info() { const humans = [...ONL.players.values()].filter(P => !P.sv);
   return { mode: SRV.mode, ready: SRV.ready, err: SRV.err, online: ONL.on, hub: ONL.hub, zone: G.zone ? G.zone.id : '', keeper: NET.host() && !!NET.auto, guests: NET.peers.size,
     players: humans.map(P => ({ n: P.n, zn: P.zn, dk: P.dk || '0.0' })), roster: (ONL.roster || []).map(r => r[1]), maps: [...new Set(humans.filter(P => P.zn && shareZ(P.zn) && !isTownZ(P.zn)).map(P => P.zn + '#' + (P.dk || '0.0')))], bots: [...ONL.players.values()].filter(P => P.sv === 'keep').map(P => P.zn + '#' + (P.dk || '0.0')) }; } };
 
