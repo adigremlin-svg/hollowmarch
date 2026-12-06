@@ -1,0 +1,22 @@
+const { chromium } = require('playwright');
+const path = require('path'); const DIR = __dirname;
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const W = +(process.env.W || 844), H = +(process.env.H || 390); const ctx = await b.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const pg = await ctx.newPage(); const errs = [];
+  pg.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('GPU stall'))) errs.push(m.type() + ': ' + m.text()); });
+  pg.on('pageerror', e => errs.push('PAGEERROR: ' + e.message + '\n' + e.stack));
+  await ctx.route('**/*', async r => { const u = r.request().url();
+    if (u.includes('cdn.jsdelivr.net/npm/three@0.160.0/')) return r.fulfill({ path: path.join(DIR, 'package', u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });
+    if (u.startsWith('http://game.test/')) return r.fulfill({ path: path.join(DIR, 'index.html'), contentType: 'text/html' });
+    if (u.includes('fonts.g')) return r.fulfill({ body: '', contentType: 'text/css' }); return r.continue(); });
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await pg.evaluate(() => localStorage.clear());
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await pg.tap(`.card[data-c="warden"]`); await pg.tap('#bBegin'); await pg.waitForTimeout(800);
+  await pg.evaluate(() => { const p = __G.player; p.tut = -1; p.life = 5; p.potCd = 0; });
+  const n0 = await pg.evaluate(() => __G.player.belt.map(s => s.length).join(','));
+  const box = await pg.evaluate(() => { const s = [...document.querySelectorAll('#belt .bslot')].find((b, i) => __G.player.belt[i].length); const r = s.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await pg.touchscreen.tap(box[0], box[1]); await pg.waitForTimeout(400);
+  const R = await pg.evaluate(() => ({ belt: __G.player.belt.map(s => s.length).join(','), tip: !document.getElementById('tip').hidden }));
+  console.log(JSON.stringify({ n0, ...R })); await pg.screenshot({ path: '/tmp/belt.png' }); console.log('ERRORS', errs.filter(e => !/TUNNEL/.test(e)).slice(0, 5).join('\n')); await b.close(); })();
