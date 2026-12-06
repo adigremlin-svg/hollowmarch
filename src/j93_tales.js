@@ -122,3 +122,8 @@ TALES.sock = (it, ch, max) => { try { const B = BASES[it.base]; if (!B || !B.soc
 makeMagic = wrap(makeMagic, function (orig, it, ...a) { const r = orig(it, ...a); TALES.sock(it, 0.25, 2); return r; });
 makeRare = wrap(makeRare, function (orig, it, ...a) { const r = orig(it, ...a); TALES.sock(it, 0.2, chance(0.3) ? 2 : 1); return r; });
 lootHidden = wrap(lootHidden, function (orig, it, ...a) { if (it && it.rarity === 'normal' && it.sockets >= 1) return false; return orig(it, ...a); });
+// legendary (unique) and set gear: 20% chance of a socket; Ancient 50%; Primal always has one (jewellery too)
+makeUnique = wrap(makeUnique, function (orig, it, ...a) { const r = orig(it, ...a); TALES.sock(it, 0.2, 1); return r; });
+makeSetItem = wrap(makeSetItem, function (orig, ...a) { const it = orig(...a); if (it) TALES.sock(it, 0.2, 1); return it; });
+try { applyTier = wrap(applyTier, function (orig, it, tier, ...a) { const had = it && it.tier; const r = orig(it, tier, ...a); try { if (it && !had && it.tier && !(it.sockets > 0)) { if (it.tier === 'primal') it.sockets = 1; else if (it.tier === 'ancient') TALES.sock(it, 0.5, 1); } } catch (e) { } return r; }); } catch (e) { }
+window.__TALES.tier = (...a) => applyTier(...a);
