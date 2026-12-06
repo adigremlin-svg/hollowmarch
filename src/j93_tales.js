@@ -117,3 +117,8 @@ simStep = wrap(simStep, function (orig, dt, ...a) { const r = orig(dt, ...a);
   } catch (e) { console.warn('ash', e); }
   return r; });
 window.__TALES = { TALES, BEST, dbg: { km: (...a) => killMonster(...a), die: () => playerDie(), respawn: () => respawn(), uo: o => useObject(o) } };
+// v105: magic and rare gear can roll sockets too (before, only plain white gear could, and the loot filter often hid it)
+TALES.sock = (it, ch, max) => { try { const B = BASES[it.base]; if (!B || !B.sock) return; const keep = (it.socketed || []).length; if (chance(ch)) it.sockets = Math.max(keep, irnd(1, Math.min(B.sock, max))); else it.sockets = keep; } catch (e) { } };
+makeMagic = wrap(makeMagic, function (orig, it, ...a) { const r = orig(it, ...a); TALES.sock(it, 0.25, 2); return r; });
+makeRare = wrap(makeRare, function (orig, it, ...a) { const r = orig(it, ...a); TALES.sock(it, 0.2, chance(0.3) ? 2 : 1); return r; });
+lootHidden = wrap(lootHidden, function (orig, it, ...a) { if (it && it.rarity === 'normal' && it.sockets >= 1) return false; return orig(it, ...a); });
