@@ -117,3 +117,13 @@ simStep = wrap(simStep, function (orig, dt, ...a) { const r = orig(dt, ...a);
   } catch (e) { console.warn('ash', e); }
   return r; });
 window.__TALES = { TALES, BEST, dbg: { km: (...a) => killMonster(...a), die: () => playerDie(), respawn: () => respawn(), uo: o => useObject(o) } };
+// v105: magic and rare gear can roll sockets too (before, only plain white gear could, and the loot filter often hid it)
+TALES.sock = (it, ch, max) => { try { const B = BASES[it.base]; if (!B || !B.sock) return; const keep = (it.socketed || []).length; if (chance(ch)) it.sockets = Math.max(keep, irnd(1, Math.min(B.sock, max))); else it.sockets = keep; } catch (e) { } };
+makeMagic = wrap(makeMagic, function (orig, it, ...a) { const r = orig(it, ...a); TALES.sock(it, 0.25, 2); return r; });
+makeRare = wrap(makeRare, function (orig, it, ...a) { const r = orig(it, ...a); TALES.sock(it, 0.2, chance(0.3) ? 2 : 1); return r; });
+lootHidden = wrap(lootHidden, function (orig, it, ...a) { if (it && it.rarity === 'normal' && it.sockets >= 1) return false; return orig(it, ...a); });
+// legendary (unique) and set gear: 20% chance of a socket; Ancient 50%; Primal always has one (jewellery too)
+makeUnique = wrap(makeUnique, function (orig, it, ...a) { const r = orig(it, ...a); TALES.sock(it, 0.2, 1); return r; });
+makeSetItem = wrap(makeSetItem, function (orig, ...a) { const it = orig(...a); if (it) TALES.sock(it, 0.2, 1); return it; });
+try { applyTier = wrap(applyTier, function (orig, it, tier, ...a) { const had = it && it.tier; const r = orig(it, tier, ...a); try { if (it && !had && it.tier && !(it.sockets > 0)) { if (it.tier === 'primal') it.sockets = 1; else if (it.tier === 'ancient') TALES.sock(it, 0.5, 1); } } catch (e) { } return r; }); } catch (e) { }
+window.__TALES.tier = (...a) => applyTier(...a);
