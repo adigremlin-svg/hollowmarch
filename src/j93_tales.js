@@ -127,3 +127,9 @@ makeUnique = wrap(makeUnique, function (orig, it, ...a) { const r = orig(it, ...
 makeSetItem = wrap(makeSetItem, function (orig, ...a) { const it = orig(...a); if (it) TALES.sock(it, 0.2, 1); return it; });
 try { applyTier = wrap(applyTier, function (orig, it, tier, ...a) { const had = it && it.tier; const r = orig(it, tier, ...a); try { if (it && !had && it.tier && !(it.sockets > 0)) { if (it.tier === 'primal') it.sockets = 1; else if (it.tier === 'ancient') TALES.sock(it, 0.5, 1); } } catch (e) { } return r; }); } catch (e) { }
 window.__TALES.tier = (...a) => applyTier(...a);
+// v107: on a phone, tapping a belt potion just drinks it (the tap no longer opens its description)
+{ const tch = () => { try { return (typeof TOUCH !== 'undefined' && TOUCH.on) || document.body.classList.contains('touch'); } catch (e) { return false; } };
+  const belt = document.getElementById('belt');
+  if (belt) { belt.addEventListener('mousemove', e => { if (tch()) { e.stopImmediatePropagation(); try { UI.hideTip(); } catch (er) { } } }, true);
+    belt.addEventListener('mousedown', () => { if (tch()) setTimeout(() => { try { UI.hideTip(); } catch (er) { } }, 0); }, true);
+    belt.addEventListener('touchend', () => { setTimeout(() => { try { UI.hideTip(); } catch (er) { } }, 30); }, { passive: true }); } }
