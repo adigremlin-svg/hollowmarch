@@ -1,0 +1,20 @@
+const { chromium } = require('playwright');
+const path = require('path'); const DIR = __dirname;
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const W = +(process.env.W || 844), H = +(process.env.H || 390); const ctx = await b.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const pg = await ctx.newPage(); const errs = [];
+  pg.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('GPU stall'))) errs.push(m.type() + ': ' + m.text()); });
+  pg.on('pageerror', e => errs.push('PAGEERROR: ' + e.message + '\n' + e.stack));
+  await ctx.route('**/*', async r => { const u = r.request().url();
+    if (u.includes('cdn.jsdelivr.net/npm/three@0.160.0/')) return r.fulfill({ path: path.join(DIR, 'package', u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });
+    if (u.startsWith('http://game.test/')) return r.fulfill({ path: path.join(DIR, 'index.html'), contentType: 'text/html' });
+    if (u.includes('fonts.g')) return r.fulfill({ body: '', contentType: 'text/css' }); return r.continue(); });
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await pg.evaluate(() => localStorage.clear());
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await pg.tap(`.card[data-c="warden"]`); await pg.tap('#bBegin'); await pg.waitForTimeout(800);
+  const R = await pg.evaluate(async () => { const p = __G.player; p.tut = -1; p.level = 22; __H.recalc(p); const c = {}; for (let i = 0; i < 5000; i++) { const b = __GAMB.base(); const o = __GAMB.roll(b); const k = o.tier || o.rarity; c[k] = (c[k] || 0) + 1; } return c; });
+  await pg.evaluate(async () => { const p = __G.player; p.gold = 1e6; __H.UI.openVendor('gamble'); __H.UI.open('inv', true); await new Promise(r => setTimeout(r, 300)); });
+  await pg.waitForTimeout(400); await pg.screenshot({ path: '/mnt/project-files/hollowmarch/shots/v108_gamble.png' });
+  console.log(JSON.stringify(R)); console.log('ERRORS', errs.filter(e => !/TUNNEL/.test(e)).slice(0, 5).join('\n')); await b.close(); })();

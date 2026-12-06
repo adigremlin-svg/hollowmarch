@@ -133,3 +133,30 @@ window.__TALES.tier = (...a) => applyTier(...a);
   if (belt) { belt.addEventListener('mousemove', e => { if (tch()) { e.stopImmediatePropagation(); try { UI.hideTip(); } catch (er) { } } }, true);
     belt.addEventListener('mousedown', () => { if (tch()) setTimeout(() => { try { UI.hideTip(); } catch (er) { } }, 0); }, true);
     belt.addEventListener('touchend', () => { setTimeout(() => { try { UI.hideTip(); } catch (er) { } }, 30); }, { passive: true }); } }
+// v108: Games of Chance with every tier: magic, rare, legendary or set, Ancient and (rarely) Primal. Items stay unknown until bought.
+const GAMB = { P: [['primal', 0.004], ['ancient', 0.03], ['legend', 0.06], ['rare', 0.25], ['magic', 1]] };
+GAMB.odds = () => { let prev = 0; return GAMB.P.map(([k, c]) => { const v = Math.min(1, c) - prev; prev = Math.min(1, c); return [k, v]; }); };
+GAMB.legend = (base, ilvl) => { const B = BASES[base]; let us = UNIQUES.filter(u => u.base === base && u.lvl <= ilvl + 2 && !u.noDrop), out = null;
+  const sets = []; for (const k in SETS) SETS[k].pieces.forEach((P, i) => { if (P.base === base && P.lvl <= ilvl + 3) sets.push([k, i]); });
+  if (!us.length && !sets.length) { us = UNIQUES.filter(u => BASES[u.base] && BASES[u.base].slot === B.slot && u.lvl <= ilvl + 2 && !u.noDrop); for (const k in SETS) SETS[k].pieces.forEach((P, i) => { if (BASES[P.base] && BASES[P.base].slot === B.slot && P.lvl <= ilvl + 3) sets.push([k, i]); }); }
+  if (sets.length && (!us.length || chance(0.4))) { const [k, i] = pickSetPiece(sets); out = makeSetItem(k, i, ilvl); }
+  else if (us.length) { const u = pickUnique(us); out = newItem(u.base, { ilvl }); makeUnique(out, u); }
+  return out; };
+gambleRoll = function (it) {
+  const p = G.player, ilvl = it.ilvl || p.level + 2, x = Math.random(); let out = null, tier = null;
+  const k = GAMB.P.find(([, c]) => x < c)[0];
+  if (k === 'primal' || k === 'ancient' || k === 'legend') { out = GAMB.legend(it.base, ilvl); if (out && k !== 'legend') { try { applyTier(out, k); tier = out.tier; } catch (e) { } } }
+  if (!out) { out = newItem(it.base, { ilvl }); if (k !== 'magic') makeRare(out); else makeMagic(out); }
+  const col = itemColor(out); const tn = tier === 'primal' ? 'PRIMAL ' : tier === 'ancient' ? 'Ancient ' : '';
+  toast(`${L2('You won', 'Ai câștigat')}: ${tn}${itemName(out)}`, col);
+  if (out.rarity === 'unique' || out.rarity === 'set') { AudioSys.play('quest'); p.gambleWin = 1; try { const P = G.player; FX.burst(P.x, 1.6, P.z, tier === 'primal' ? 0xff3a3a : tier === 'ancient' ? 0xff8a3a : 0xe0b040, tier ? 160 : 90, 6, { size: 0.5 }); G.shake = tier ? 0.3 : 0.12; VIB.go(tier === 'primal' ? [80, 50, 80, 50, 200] : [60, 40, 90], 0); } catch (e) { } }
+  return out;
+};
+itemTipHTML = wrap(itemTipHTML, function (orig, it, ...a) { let h = orig(it, ...a); try { if (it && it.gamble) h = h.replace(/<div style="color:#c9a463">[^<]*Unknown[^<]*<\/div>/, `<div style="color:#c9a463">${L2('Unidentified. Buy it to find out what it is: magic, rare, legendary, set, Ancient or even Primal.', 'Neidentificat. Cumpără-l ca să afli ce e: magic, rar, legendar, de set, Ancient sau chiar Primal.')}</div>`); } catch (e) { } return h; });
+UI.renderVendor = wrap(UI.renderVendor, function (orig, ...a) { const r = orig.apply(this, a);
+  try { if (this.vendorKind !== 'gamble') return r; const el = $('#pVendor'), h2 = el && el.querySelector('h2'); if (!h2 || el.querySelector('.godds')) return r;
+    const N = { magic: [L2('Magic', 'Magic'), '#7b8cff'], rare: [L2('Rare', 'Rar'), '#f0dc57'], legend: [L2('Legendary or set', 'Legendar sau set'), '#c9a463'], ancient: [L2('Ancient', 'Ancient'), '#ff8a3a'], primal: [L2('Primal', 'Primal'), '#ff4a4a'] };
+    const o = GAMB.odds().reverse().map(([k, v]) => `<span style="color:${N[k][1]};white-space:nowrap">${N[k][0]} ${(v * 100).toFixed(v < 0.01 ? 1 : 0)}%</span>`).join(' · ');
+    h2.insertAdjacentHTML('afterend', `<div class="godds" style="font-size:13px;margin:-2px 0 8px;line-height:1.5">${L2('Every item is unidentified. Odds', 'Toate itemele sunt neidentificate. Șanse')}: ${o}</div>`); } catch (e) { }
+  return r; });
+window.__GAMB = { GAMB, roll: it => gambleRoll(it), base: () => gambleBase() };
