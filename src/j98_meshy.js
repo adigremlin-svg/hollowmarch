@@ -1,4 +1,4 @@
-// ===================== v114: custom Meshy models for the four classes and the act bosses =====================
+// ===================== v114: custom Meshy models for the four classes and the act bosses (v115: town folk, named foes) =====================
 // Made for Hollowmarch with Meshy (image -> low-poly smart topology ~6-8k triangles, auto-rig, Meshy animation library).
 // Each model is one slim GLB (meshopt + 1K/768 JPEG texture) with its own clips. They plug into the KayKit rig code
 // (rig.kind 'kk'): the KayKit clip names the game asks for are mapped to the model's own clips, and hand slots are
@@ -19,7 +19,17 @@ const MM = {
     sovereign: { h: 4.4, glow: 0xff7a20 },
     maelis: { h: 2.9, glow: 0xa070ff },
     riftmother: { h: 5.6, glow: 0xe070ff },
+    // v115: named foes that borrowed a common monster's body (their spawn scales them up further)
+    abbess: { h: 1.9, eyes: 0x9fefff, swap: true },
+    salthag: { h: 1.7, eyes: 0x9ad8ff, swap: true },
+    huntress: { h: 1.85, glow: 0x9fe8ff, swap: true },
+    riftguard: { h: 2.1, glow: 0xb070ff, swap: true },
+    morrow: { h: 1.9, glow: 0x9affc0, swap: true },
   },
+  // v115: town folk (every act's town uses the same roles)
+  NPCS: { smith: { h: 1.95 }, healer: { h: 1.75 }, elder: { h: 1.8 }, guard: { h: 1.95 }, captain: { h: 1.85 }, peddler: { h: 1.6 } },
+  // spawn tag (or name) -> the model of that named foe
+  SWAP: { abbess: 'abbess', salthag: 'salthag', huntress: 'huntress', guardian: 'riftguard' },
   // KayKit clip asked for -> this model's clips, first one it has wins
   NAMES: {
     Idle: ['Idle'], '2H_Melee_Idle': ['Idle'], Walking_A: ['Walk'], Walking_D_Skeletons: ['Walk'], Running_A: ['Run', 'Walk'],
@@ -100,6 +110,11 @@ const MM = {
       KK.MAP[k] = { src: 'mm_' + k, h: c.h, keep: [], mm: true, boss: true, headS: 1, glow: c.glow, eyes: c.eyes };
       if (GLBM.MAP[k]) GLBM.MAP[k].qm = false; // the Quaternius stand-in steps aside
     }
+    for (const [k, c] of Object.entries(this.NPCS)) {
+      if (!this.tpl['mm_' + k]) continue;
+      KK.MAP[k] = { src: 'mm_' + k, h: c.h, keep: [], mm: true, npc: true, headS: 1 };
+      if (GLBM.MAP[k]) GLBM.MAP[k].qm = false;
+    }
     KK.byPreset = null;
   },
 };
@@ -130,7 +145,7 @@ KK.anim = wrap(KK.anim, function (orig, rig, st, dt) {
   if (rig && rig.mm && !st.dead) { const a = rig.act[rig.cur]; if (a && /Running|Walking/.test(rig.cur)) { const ref = (rig.cur === 'Running_A' && a.getClip().name === 'Run') ? 4.6 : 1.9; a.timeScale = clamp((st.speed || 3) / ref * (1.9 / (rig.C.h || 1.9)), 0.5, 2.0); } }
 });
 // bosses: the Meshy model wins over the Quaternius / KayKit stand-ins
-buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && C.boss && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
+buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && (C.boss || C.npc) && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
 // wait for the models before the title line-up is built
 boot = wrap(boot, async function (orig, data) { const t0 = performance.now(); while (!MM.ready && performance.now() - t0 < 9000) await new Promise(r => setTimeout(r, 50)); window.__MM = MM; return orig(data); });
 // Menu: switch the custom models off (back to the KayKit / Quaternius ones) after a reload
@@ -139,3 +154,19 @@ document.addEventListener('change', e => { if (e.target && e.target.id === 'mmOn
 UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.credmm) { h.dataset.credmm = 1; h.insertAdjacentHTML('beforeend', ' Class and act boss models: made for Hollowmarch with <b>Meshy</b>.'); } });
 MM.T = THREE; window.__MM = MM;
 MM.load();
+
+// v115: named foes (Abbess Morwen, the Salt-Hag, Hroda, Rift Guardians, Captain Morrow) get their own body after spawning
+spawnMonster = wrap(spawnMonster, function (orig, z, kind, x, y, lvl, o = {}) {
+  const m = orig(z, kind, x, y, lvl, o);
+  try {
+    const key = (o && (MM.SWAP[o.tag] || (/Captain Morrow|Căpitanul Morrow/.test(o.name || '') ? 'morrow' : null)));
+    if (m && key && KK.MAP[key] && KK.MAP[key].mm && KK.has(key)) {
+      const r = KK.build(key, null), old = m.rig.root;
+      r.root.position.copy(old.position); r.root.rotation.y = old.rotation.y; r.root.scale.copy(old.scale);
+      for (const c of [...old.children]) if (c.isSprite) r.root.add(c); // the unique / champion halo
+      if (old.parent) old.parent.add(r.root), old.parent.remove(old);
+      m.rig = r; m.mesh = r.root; m.mmKey = key;
+    }
+  } catch (e) { console.warn('mm swap', e); }
+  return m;
+});
