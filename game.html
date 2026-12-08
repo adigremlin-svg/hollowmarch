@@ -5863,7 +5863,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v116';
+const HM_VERSION = 'v117';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -8631,13 +8631,13 @@ LOOKS.title = function (cls) {
 };
 // create screen: a row of looks under the class description
 renderClassDetail = wrap(renderClassDetail, function (orig) {
-  orig(); const el = $('#cdetail'), L = LOOKS.BY[titleSel]; if (!el || !L) return;
+  orig(); const el = $('#cdetail'), L = LOOKS.BY[titleSel]; if (!el || !L || L.length < 2) return;
   const row = document.createElement('div'); row.className = 'clooks'; row.innerHTML = '<span>Look</span>' + L.map(([k, n]) => `<button class="btn${LOOKS.current(titleSel) === k ? ' on' : ''}" data-look="${k}">${esc(n)}</button>`).join('');
   row.querySelectorAll('[data-look]').forEach(b => b.onclick = e => { e.stopPropagation(); LOOKS.sel[titleSel] = b.dataset.look; AudioSys.play('click'); LOOKS.title(titleSel); renderClassDetail(); });
   el.appendChild(row);
 });
 // in game: Menu > Look
-{ const prev = assetMenuHTML; assetMenuHTML = function () { const p = G.player, L = p && !inTitle && LOOKS.BY[p.cls]; return prev() + (L ? `<label class="vol" style="gap:8px"><span style="flex:0 0 auto">Hero look</span><select id="lookSel" style="flex:1">${L.map(([k, n]) => `<option value="${k}"${(p.look || p.cls) === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''); };
+{ const prev = assetMenuHTML; assetMenuHTML = function () { const p = G.player, L = p && !inTitle && LOOKS.BY[p.cls]; return prev() + (L && L.length > 1 ? `<label class="vol" style="gap:8px"><span style="flex:0 0 auto">Hero look</span><select id="lookSel" style="flex:1">${L.map(([k, n]) => `<option value="${k}"${(p.look || p.cls) === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''); };
   document.addEventListener('change', e => { if (e.target && e.target.id === 'lookSel') LOOKS.apply(e.target.value); }); }
 document.head.insertAdjacentHTML('beforeend', `<style>.clooks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.clooks span{font-size:12px;color:#9a8a70;margin-right:2px}.clooks .btn{padding:4px 10px;font-size:13px;min-height:0}.clooks .btn.on{border-color:var(--gold);color:var(--gold);background:rgba(201,164,99,.16)}</style>`);
 try { if (typeof RO_EXACT !== 'undefined') Object.assign(RO_EXACT, { 'Look': 'Aspect', 'Hero look': 'Aspectul eroului' }); } catch (e) { }
@@ -11315,7 +11315,7 @@ const MM = {
     '2H_Melee_Attack_Chop': ['Heavy', 'Slam', 'Attack'], '2H_Melee_Attack_Slice': ['Slash', 'Attack'], '1H_Melee_Attack_Chop': ['Attack'],
     '2H_Melee_Attack_Spinning': ['Spin', 'Slash'], Death_A: ['Death'], Death_C_Skeletons: ['Death'], Hit_A: ['Hit'], Spawn_Ground_Skeletons: ['Idle'],
   },
-  on() { try { return localStorage.getItem('hollowmarch_mm') !== '0'; } catch (e) { return true; } },
+  on() { return true; }, // v117: the custom models are the only ones (the classic switch is gone)
   clip(src, name) { const T = this.tpl[src]; if (!T) return null; for (const n of this.NAMES[name] || [name, 'Idle']) if (T.clips[n]) return T.clips[n]; return T.clips.Idle; },
   async load() {
     try {
@@ -11380,7 +11380,8 @@ const MM = {
       if (!this.tpl['mm_' + k]) continue; const old = KK.MAP[k];
       if (old && !old.mm) KK.MAP['lk_kk_' + k] = Object.assign({}, old, { keep: old.keep });
       KK.MAP[k] = { src: 'mm_' + k, h: c.h, keep: [], hero: true, mm: true, headS: 1, glow: c.glow };
-      const L = LOOKS.BY[k]; if (L && !L.some(([x]) => x === 'lk_kk_' + k)) { const lbl = L[0][1]; L[0] = [k, 'Hollowmarch']; L.splice(1, 0, ['lk_kk_' + k, lbl + ' (classic)']); }
+      // v117: only the Hollowmarch model is left for each class (older looks saved on a hero fall back to it)
+      if (LOOKS.BY[k]) LOOKS.BY[k] = [[k, 'Hollowmarch']];
     }
     for (const [k, c] of Object.entries(this.BOSSES)) {
       if (!this.tpl['mm_' + k]) continue;
@@ -11440,9 +11441,6 @@ KK.anim = wrap(KK.anim, function (orig, rig, st, dt) {
 buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && (C.boss || C.npc || C.mob) && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
 // wait for the models before the title line-up is built
 boot = wrap(boot, async function (orig, data) { const t0 = performance.now(); while (!MM.ready && performance.now() - t0 < 9000) await new Promise(r => setTimeout(r, 50)); window.__MM = MM; return orig(data); });
-// Menu: switch the custom models off (back to the KayKit / Quaternius ones) after a reload
-{ const prev = assetMenuHTML; assetMenuHTML = function () { return prev() + `<label class="vol"><input type="checkbox" id="mmOn"${MM.on() ? ' checked' : ''} style="flex:0">${L2('Hollowmarch hero and boss models (reload)', 'Modele Hollowmarch pentru eroi și bossi (reîncarcă)')}</label>`; }; }
-document.addEventListener('change', e => { if (e.target && e.target.id === 'mmOn') { try { localStorage.setItem('hollowmarch_mm', e.target.checked ? '1' : '0'); } catch (x) { } toast(L2(e.target.checked ? 'Custom models after a reload' : 'Classic models after a reload', e.target.checked ? 'Modele noi după reîncărcare' : 'Modele clasice după reîncărcare'), '#ffd070'); } });
 UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.credmm) { h.dataset.credmm = 1; h.insertAdjacentHTML('beforeend', ' Class and act boss models: made for Hollowmarch with <b>Meshy</b>.'); } });
 MM.T = THREE; window.__MM = MM;
 MM.load();
