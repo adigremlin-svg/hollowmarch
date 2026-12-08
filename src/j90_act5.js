@@ -18,7 +18,7 @@ Object.assign(ZONE_LIGHT, {
 });
 try { OUTDOOR.add('lastlight'); OUTDOOR.add('rimefold'); } catch (e) { }
 try { WAYGATE_COL.lastlight = 0xa8d8ff; } catch (e) { }
-try { GTEX.Z.lastlight = ['dry_ground_01', '#a8b0ba']; GTEX.Z.rimefold = ['dry_ground_01', '#aab6c6']; } catch (e) { }
+// v118: Act V ground lives in GTEX.Z (j66_ground.js)
 try { HOUSES.TOWN.lastlight = ['blue', '#8a9098']; } catch (e) { }
 try { Object.assign(FMUS.Z, { lastlight: 'town_theme', rimefold: 'overworld_theme', rimedeep: 'cave_theme', riftheart: 'magical_theme' }); } catch (e) { }
 homeOf = wrap(homeOf, function (orig, id) { return ZONES[id] && ZONES[id].act === 5 ? 'lastlight' : orig(id); });
