@@ -214,3 +214,4 @@ for (const [a, b] of Object.entries(RO3)) LANGX.map.set(a, b);
   [/^Sigil Fragment of (.+)$/, 'Fragment de sigiliu: $1'],
   ); }
 window.__RO3 = RO3;
+try { RO_PAT.push([/^Salvage (plain|magic|rare|unique|set) gear \((\d+)\)$/, (m, r, n) => `Desfă itemele ${{ plain: 'simple', magic: 'magice', rare: 'rare', unique: 'unice', set: 'de set' }[r]} (${n})`]); } catch (e) { }
