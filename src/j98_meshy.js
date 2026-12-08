@@ -28,6 +28,8 @@ const MM = {
   },
   // v115: town folk (every act's town uses the same roles)
   NPCS: { smith: { h: 1.95 }, healer: { h: 1.75 }, elder: { h: 1.8 }, guard: { h: 1.95 }, captain: { h: 1.85 }, peddler: { h: 1.6 } },
+  // v116: Act V monsters (the wolf is a four-legged rig; the others have no idle clip of their own)
+  MOBS: { frostraider: { h: 2.05, eyes: 0x9fe8ff }, rimegolem: { h: 3.0, glow: 0xbfffff }, prismshade: { h: 2.0, glow: 0xd09aff }, rimefang: { h: 1.45, quad: true } },
   // spawn tag (or name) -> the model of that named foe
   SWAP: { abbess: 'abbess', salthag: 'salthag', huntress: 'huntress', guardian: 'riftguard' },
   // KayKit clip asked for -> this model's clips, first one it has wins
@@ -54,7 +56,7 @@ const MM = {
       for (const [k, s] of Object.entries(MM_DATA)) {
         try {
           const g = await new Promise((res, rej) => L.parse(b64buf(s), '', res, rej)), sc = g.scene;
-          const clips = {}; for (const a of g.animations) clips[a.name] = a;
+          const clips = {}; for (const a of g.animations) clips[a.name] = a; this.fillClips(clips);
           sc.updateMatrixWorld(true);
           // standing height from the idle pose
           const rest = []; sc.traverse(o => rest.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]));
@@ -115,7 +117,22 @@ const MM = {
       KK.MAP[k] = { src: 'mm_' + k, h: c.h, keep: [], mm: true, npc: true, headS: 1 };
       if (GLBM.MAP[k]) GLBM.MAP[k].qm = false;
     }
+    for (const [k, c] of Object.entries(this.MOBS)) {
+      if (!this.tpl['mm_' + k]) continue;
+      KK.MAP[k] = { src: 'mm_' + k, h: c.h, keep: [], mm: true, mob: true, quad: c.quad, headS: 1, glow: c.glow, eyes: c.eyes };
+      if (GLBM.MAP[k]) GLBM.MAP[k].qm = false;
+    }
     KK.byPreset = null;
+  },
+  // models without an idle stand in the first pose of their attack (a slow breath on the hips); a beast without an attack lunges with its stride
+  fillClips(clips) {
+    const T = THREE;
+    if (!clips.Idle) { const src = clips.Attack || clips.Cast || clips.Walk; if (src) { const D = 2.4, tr = [];
+      for (const t of src.tracks) { const n = t.getValueSize(), v0 = Array.from(t.values.slice(0, n));
+        if (/Hips\.position$|^hips\.position$/.test(t.name)) { const ts = [], vs = []; for (let i = 0; i <= 8; i++) { ts.push(i / 8 * D); const y = Math.sin(i / 8 * Math.PI * 2) * 0.012 * Math.abs(v0[1] || 1); vs.push(v0[0], v0[1] + y, v0[2]); } tr.push(new t.constructor(t.name, ts, vs)); }
+        else tr.push(new t.constructor(t.name, [0, D], v0.concat(v0))); }
+      clips.Idle = new T.AnimationClip('Idle', D, tr); } }
+    if (!clips.Attack && !clips.Cast && clips.Walk) { const w = clips.Walk.clone(); w.name = 'Attack'; clips.Attack = w; }
   },
 };
 // clips: the game keeps asking for KayKit names, the Meshy rig plays its own
@@ -135,7 +152,7 @@ KK.build = wrap(KK.build, function (orig, key, preset) {
   const rig = orig.call(this, key, preset); const C = this.MAP[key];
   if (rig && C && C.mm) {
     rig.mm = true;
-    if (C.eyes) { const hd = rig.inner.getObjectByName('mixamorigHead'); if (hd) { rig.inner.updateMatrixWorld(true); const ws = hd.getWorldScale(new THREE.Vector3()).x || 1; const gs = glowSprite(C.eyes, 0.5 / ws, hd, 0); gs.material.opacity = 0.45; gs.position.set(0, 0.12 / ws, 0.1 / ws); } }
+    if (C.eyes) { const hd = rig.inner.getObjectByName('mixamorigHead') || rig.inner.getObjectByName('head'); if (hd) { rig.inner.updateMatrixWorld(true); const ws = hd.getWorldScale(new THREE.Vector3()).x || 1; const gs = glowSprite(C.eyes, 0.5 / ws, hd, 0); gs.material.opacity = 0.45; gs.position.set(0, 0.12 / ws, 0.1 / ws); } }
   }
   return rig;
 });
@@ -145,7 +162,7 @@ KK.anim = wrap(KK.anim, function (orig, rig, st, dt) {
   if (rig && rig.mm && !st.dead) { const a = rig.act[rig.cur]; if (a && /Running|Walking/.test(rig.cur)) { const ref = (rig.cur === 'Running_A' && a.getClip().name === 'Run') ? 4.6 : 1.9; a.timeScale = clamp((st.speed || 3) / ref * (1.9 / (rig.C.h || 1.9)), 0.5, 2.0); } }
 });
 // bosses: the Meshy model wins over the Quaternius / KayKit stand-ins
-buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && (C.boss || C.npc) && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
+buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && (C.boss || C.npc || C.mob) && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
 // wait for the models before the title line-up is built
 boot = wrap(boot, async function (orig, data) { const t0 = performance.now(); while (!MM.ready && performance.now() - t0 < 9000) await new Promise(r => setTimeout(r, 50)); window.__MM = MM; return orig(data); });
 // Menu: switch the custom models off (back to the KayKit / Quaternius ones) after a reload
