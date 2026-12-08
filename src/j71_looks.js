@@ -51,13 +51,13 @@ LOOKS.title = function (cls) {
 };
 // create screen: a row of looks under the class description
 renderClassDetail = wrap(renderClassDetail, function (orig) {
-  orig(); const el = $('#cdetail'), L = LOOKS.BY[titleSel]; if (!el || !L) return;
+  orig(); const el = $('#cdetail'), L = LOOKS.BY[titleSel]; if (!el || !L || L.length < 2) return;
   const row = document.createElement('div'); row.className = 'clooks'; row.innerHTML = '<span>Look</span>' + L.map(([k, n]) => `<button class="btn${LOOKS.current(titleSel) === k ? ' on' : ''}" data-look="${k}">${esc(n)}</button>`).join('');
   row.querySelectorAll('[data-look]').forEach(b => b.onclick = e => { e.stopPropagation(); LOOKS.sel[titleSel] = b.dataset.look; AudioSys.play('click'); LOOKS.title(titleSel); renderClassDetail(); });
   el.appendChild(row);
 });
 // in game: Menu > Look
-{ const prev = assetMenuHTML; assetMenuHTML = function () { const p = G.player, L = p && !inTitle && LOOKS.BY[p.cls]; return prev() + (L ? `<label class="vol" style="gap:8px"><span style="flex:0 0 auto">Hero look</span><select id="lookSel" style="flex:1">${L.map(([k, n]) => `<option value="${k}"${(p.look || p.cls) === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''); };
+{ const prev = assetMenuHTML; assetMenuHTML = function () { const p = G.player, L = p && !inTitle && LOOKS.BY[p.cls]; return prev() + (L && L.length > 1 ? `<label class="vol" style="gap:8px"><span style="flex:0 0 auto">Hero look</span><select id="lookSel" style="flex:1">${L.map(([k, n]) => `<option value="${k}"${(p.look || p.cls) === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''); };
   document.addEventListener('change', e => { if (e.target && e.target.id === 'lookSel') LOOKS.apply(e.target.value); }); }
 document.head.insertAdjacentHTML('beforeend', `<style>.clooks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.clooks span{font-size:12px;color:#9a8a70;margin-right:2px}.clooks .btn{padding:4px 10px;font-size:13px;min-height:0}.clooks .btn.on{border-color:var(--gold);color:var(--gold);background:rgba(201,164,99,.16)}</style>`);
 try { if (typeof RO_EXACT !== 'undefined') Object.assign(RO_EXACT, { 'Look': 'Aspect', 'Hero look': 'Aspectul eroului' }); } catch (e) { }

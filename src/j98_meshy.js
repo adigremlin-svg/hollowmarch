@@ -40,7 +40,7 @@ const MM = {
     '2H_Melee_Attack_Chop': ['Heavy', 'Slam', 'Attack'], '2H_Melee_Attack_Slice': ['Slash', 'Attack'], '1H_Melee_Attack_Chop': ['Attack'],
     '2H_Melee_Attack_Spinning': ['Spin', 'Slash'], Death_A: ['Death'], Death_C_Skeletons: ['Death'], Hit_A: ['Hit'], Spawn_Ground_Skeletons: ['Idle'],
   },
-  on() { try { return localStorage.getItem('hollowmarch_mm') !== '0'; } catch (e) { return true; } },
+  on() { return true; }, // v117: the custom models are the only ones (the classic switch is gone)
   clip(src, name) { const T = this.tpl[src]; if (!T) return null; for (const n of this.NAMES[name] || [name, 'Idle']) if (T.clips[n]) return T.clips[n]; return T.clips.Idle; },
   async load() {
     try {
@@ -105,7 +105,8 @@ const MM = {
       if (!this.tpl['mm_' + k]) continue; const old = KK.MAP[k];
       if (old && !old.mm) KK.MAP['lk_kk_' + k] = Object.assign({}, old, { keep: old.keep });
       KK.MAP[k] = { src: 'mm_' + k, h: c.h, keep: [], hero: true, mm: true, headS: 1, glow: c.glow };
-      const L = LOOKS.BY[k]; if (L && !L.some(([x]) => x === 'lk_kk_' + k)) { const lbl = L[0][1]; L[0] = [k, 'Hollowmarch']; L.splice(1, 0, ['lk_kk_' + k, lbl + ' (classic)']); }
+      // v117: only the Hollowmarch model is left for each class (older looks saved on a hero fall back to it)
+      if (LOOKS.BY[k]) LOOKS.BY[k] = [[k, 'Hollowmarch']];
     }
     for (const [k, c] of Object.entries(this.BOSSES)) {
       if (!this.tpl['mm_' + k]) continue;
@@ -165,9 +166,6 @@ KK.anim = wrap(KK.anim, function (orig, rig, st, dt) {
 buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && (C.boss || C.npc || C.mob) && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
 // wait for the models before the title line-up is built
 boot = wrap(boot, async function (orig, data) { const t0 = performance.now(); while (!MM.ready && performance.now() - t0 < 9000) await new Promise(r => setTimeout(r, 50)); window.__MM = MM; return orig(data); });
-// Menu: switch the custom models off (back to the KayKit / Quaternius ones) after a reload
-{ const prev = assetMenuHTML; assetMenuHTML = function () { return prev() + `<label class="vol"><input type="checkbox" id="mmOn"${MM.on() ? ' checked' : ''} style="flex:0">${L2('Hollowmarch hero and boss models (reload)', 'Modele Hollowmarch pentru eroi și bossi (reîncarcă)')}</label>`; }; }
-document.addEventListener('change', e => { if (e.target && e.target.id === 'mmOn') { try { localStorage.setItem('hollowmarch_mm', e.target.checked ? '1' : '0'); } catch (x) { } toast(L2(e.target.checked ? 'Custom models after a reload' : 'Classic models after a reload', e.target.checked ? 'Modele noi după reîncărcare' : 'Modele clasice după reîncărcare'), '#ffd070'); } });
 UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.credmm) { h.dataset.credmm = 1; h.insertAdjacentHTML('beforeend', ' Class and act boss models: made for Hollowmarch with <b>Meshy</b>.'); } });
 MM.T = THREE; window.__MM = MM;
 MM.load();
