@@ -1,22 +1,25 @@
-// ===================== v70: photographed ground for the towns and the wilds (Poly Haven, CC0) =====================
-// The painted canvas ground of the open zones is swapped for scanned ground photos (dirt, fen grass, cracked salt
-// flats, leaf litter, burnt earth), tinted per zone so they keep each act's mood. Dungeon floors are left as they are.
+// ===================== v70/v118: textured ground for the towns, the wilds and the late dungeons =====================
+// The painted canvas ground is swapped for a tiling ground texture, tinted per zone so it keeps each act's mood.
+// Act I-III dungeon floors keep their painted flagstones.
+// v118: the photos were replaced by Adrian's own seamless Meshy ground textures, one per act plus cobblestone for the
+// towns; Act IV and Act V dungeons and lairs now use their act's ground too (basalt, frost stone).
 const GTEX = {
-  // zone: [photo, tint, roughness]
+  // zone: [texture, tint, world units one texture tile covers (default 8)]
   Z: {
-    town: ['forest_ground_04', '#8a8070'], wild: ['rocky_terrain_02', '#7e8a6a'], stillhold: ['forest_ground_04', '#7c7e70'],
-    saltreach: ['dry_ground_01', '#948c7e'], barrens: ['dry_ground_01', '#867e70'], weald: ['brown_mud_leaves_01', '#6c7262'],
-    emberfall: ['burned_ground_01', '#8a7a70'], steppe: ['burned_ground_01', '#6e5e56'],
+    town: ['cobble', '#c4b8a8', 5], saltreach: ['cobble', '#e2dcd2', 5], stillhold: ['cobble', '#b4b8a8', 5], emberfall: ['cobble', '#c0a898', 5], lastlight: ['cobble', '#bcc8d4', 5],
+    wild: ['moss', '#fffaf0', 6], barrens: ['salt', '#aaa192', 7], weald: ['mud', '#d4d2c4', 6], steppe: ['basalt', '#b0a29c', 7], rimefold: ['frost', '#98a2b0', 6],
+    forge1: ['basalt', '#9a8c86', 7], forge2: ['basalt', '#9a8c86', 7], pyre: ['basalt', '#a89890', 7],
+    rimedeep: ['frost', '#8a96a4', 6], rimedeep2: ['frost', '#8a96a4', 6], riftheart: ['frost', '#949eac', 6], spire: ['frost', '#808898', 6],
   },
-  REP: 0.5, tex: {}, mats: {},
-  texture(k) {
-    if (this.tex[k]) return this.tex[k]; if (typeof GTEX_DATA === 'undefined' || !GTEX_DATA[k]) return null;
-    const t = new THREE.TextureLoader().load(GTEX_DATA[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(this.REP, this.REP);
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return this.tex[k] = t;
+  tex: {}, mats: {},
+  texture(k, span) {
+    const key = k + '@' + span; if (this.tex[key]) return this.tex[key]; if (typeof GTEX_DATA === 'undefined' || !GTEX_DATA[k]) return null;
+    const t = new THREE.TextureLoader().load(GTEX_DATA[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; const r = 4 / span; t.repeat.set(r, r);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return this.tex[key] = t;
   },
   apply(z) {
     const c = this.Z[z.id]; if (!c || !z.group) return; try { if (localStorage.getItem('hollowmarch_gtex') === '0') return; } catch (e) {}
-    const map = this.texture(c[0]); if (!map) return;
+    const map = this.texture(c[0], c[2] || 8); if (!map) return;
     // the floor (and the border skirt that shares its material) is the material cached under a 'floor_' key
     const floorMats = new Set(Object.entries(MATS).filter(([k]) => k.startsWith('floor_')).map(([, m]) => m)); let old = null;
     z.group.traverse(o => { if (!old && o.isMesh && !Array.isArray(o.material) && floorMats.has(o.material)) old = o.material; }); if (!old) return;
@@ -25,5 +28,5 @@ const GTEX = {
   },
 };
 buildZone = wrap(buildZone, function (orig, z) { orig(z); try { GTEX.apply(z); } catch (e) { console.warn('ground', e); } });
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred11) { h.dataset.cred11 = 1; h.insertAdjacentHTML('beforeend', ' Ground photos: <b>Poly Haven</b> (CC0).'); } });
+UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred11) { h.dataset.cred11 = 1; h.insertAdjacentHTML('beforeend', ' Ground textures made for Hollowmarch with <b>Meshy</b>.'); } });
 window.__GTEX = GTEX;
