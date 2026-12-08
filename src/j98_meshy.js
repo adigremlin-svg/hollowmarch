@@ -30,6 +30,8 @@ const MM = {
   NPCS: { smith: { h: 1.95 }, healer: { h: 1.75 }, elder: { h: 1.8 }, guard: { h: 1.95 }, captain: { h: 1.85 }, peddler: { h: 1.6 } },
   // v116: Act V monsters (the wolf is a four-legged rig; the others have no idle clip of their own)
   MOBS: { frostraider: { h: 2.05, eyes: 0x9fe8ff }, rimegolem: { h: 3.0, glow: 0xbfffff }, prismshade: { h: 2.0, glow: 0xd09aff }, rimefang: { h: 1.45, quad: true } },
+  // v119: Edrin the Scout, the hired archers' body too (the model's file name -> the game key it replaces)
+  MERCS: { edrin: { key: 'merc_archer', h: 1.85 } },
   // spawn tag (or name) -> the model of that named foe
   SWAP: { abbess: 'abbess', salthag: 'salthag', huntress: 'huntress', guardian: 'riftguard' },
   // KayKit clip asked for -> this model's clips, first one it has wins
@@ -123,7 +125,26 @@ const MM = {
       KK.MAP[k] = { src: 'mm_' + k, h: c.h, keep: [], mm: true, mob: true, quad: c.quad, headS: 1, glow: c.glow, eyes: c.eyes };
       if (GLBM.MAP[k]) GLBM.MAP[k].qm = false;
     }
+    for (const [k, c] of Object.entries(this.MERCS)) {
+      if (!this.tpl['mm_' + k]) continue;
+      KK.MAP[c.key] = { src: 'mm_' + k, h: c.h, keep: [], mm: true, merc: true, headS: 1 };
+      if (GLBM.MAP[c.key]) GLBM.MAP[c.key].qm = false;
+    }
     KK.byPreset = null;
+  },
+  // v119: Edrin draws with the left hand (the Meshy archery clips hold the bow there), so the bow moves to that hand
+  bow(rig) {
+    try {
+      for (const k of ['weapon', 'shieldMesh', 'bowMesh']) if (rig[k]) { rig[k].parent && rig[k].parent.remove(rig[k]); rig[k] = null; }
+      rig.bow = true; rig.two = true; const hand = rig.inner.getObjectByName('mixamorigLeftHand'); if (!hand) return;
+      rig.mixer.stopAllAction(); const keep = []; rig.inner.traverse(o => keep.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()])); rig.inner.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); }); rig.root.updateMatrixWorld(true); const holder = new THREE.Group(); hand.add(holder);
+      const ws = hand.getWorldScale(new THREE.Vector3()).x || 1; holder.scale.setScalar(1 / ws);
+      // the bow stands upright along the arm's up axis, string towards the archer
+      const hq = hand.getWorldQuaternion(new THREE.Quaternion()), want = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.BOWYAW || 0).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.BOWROLL ?? 1.5708));
+      holder.quaternion.copy(hq.invert().multiply(want)); const w = buildWeapon('bow', '#6a4a2a'); w.scale.setScalar(this.BOWS || 1.4); holder.add(w); holder.position.set(0, (this.BOWY || 0.06) / ws, 0);
+      for (const [o, p, q, sc] of keep) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(sc); } rig.root.updateMatrixWorld(true);
+      rig.bowMesh = holder; rig.cur = null; rig.act = {}; KK.go(rig, 'Idle'); rig.mixer.update(Math.random() * 2);
+    } catch (e) { console.warn('mm bow', e); }
   },
   // models without an idle stand in the first pose of their attack (a slow breath on the hips); a beast without an attack lunges with its stride
   fillClips(clips) {
@@ -153,6 +174,7 @@ KK.build = wrap(KK.build, function (orig, key, preset) {
   const rig = orig.call(this, key, preset); const C = this.MAP[key];
   if (rig && C && C.mm) {
     rig.mm = true;
+    if (C.merc) MM.bow(rig);
     if (C.eyes) { const hd = rig.inner.getObjectByName('mixamorigHead') || rig.inner.getObjectByName('head'); if (hd) { rig.inner.updateMatrixWorld(true); const ws = hd.getWorldScale(new THREE.Vector3()).x || 1; const gs = glowSprite(C.eyes, 0.5 / ws, hd, 0); gs.material.opacity = 0.45; gs.position.set(0, 0.12 / ws, 0.1 / ws); } }
   }
   return rig;
@@ -163,7 +185,7 @@ KK.anim = wrap(KK.anim, function (orig, rig, st, dt) {
   if (rig && rig.mm && !st.dead) { const a = rig.act[rig.cur]; if (a && /Running|Walking/.test(rig.cur)) { const ref = (rig.cur === 'Running_A' && a.getClip().name === 'Run') ? 4.6 : 1.9; a.timeScale = clamp((st.speed || 3) / ref * (1.9 / (rig.C.h || 1.9)), 0.5, 2.0); } }
 });
 // bosses: the Meshy model wins over the Quaternius / KayKit stand-ins
-buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && (C.boss || C.npc || C.mob) && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
+buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && (C.boss || C.npc || C.mob || C.merc) && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
 // wait for the models before the title line-up is built
 boot = wrap(boot, async function (orig, data) { const t0 = performance.now(); while (!MM.ready && performance.now() - t0 < 9000) await new Promise(r => setTimeout(r, 50)); window.__MM = MM; return orig(data); });
 UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.credmm) { h.dataset.credmm = 1; h.insertAdjacentHTML('beforeend', ' Class and act boss models: made for Hollowmarch with <b>Meshy</b>.'); } });
