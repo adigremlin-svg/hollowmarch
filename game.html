@@ -751,11 +751,13 @@ function buildWeapon(vis, tint) {
       const bl = geo('w_pbl', () => { const s = new THREE.Shape(); s.moveTo(-0.03, 0); s.lineTo(0.04, 0); s.quadraticCurveTo(0.18, 0.15, 0.04, 0.42); s.lineTo(0, 0.5); s.lineTo(-0.03, 0.3); s.closePath(); const e = ext(s, 0.014, 0.008); e.translate(0, 1.28, -0.007); return e; });
       mk(bl, metal, g); mk(geo('w_pcol', () => new THREE.CylinderGeometry(0.035, 0.035, 0.08, 6)), metal, g, 0, 1.28, 0); break;
     }
-    case 'staff': {
-      mk(geo('w_staff', () => jitterGeo(new THREE.CylinderGeometry(0.025, 0.035, 1.7, 6, 8).translate(0, 0.25, 0), 0.025, 9)), wood, g);
-      const cm = M('gem', { color: tint || '#ff7a30', emissive: tint || '#ff5a10', ei: 2.2, rough: .2 });
-      mk(geo('w_orb', () => new THREE.OctahedronGeometry(0.07, 0)), cm, g, 0, 1.15, 0); glowSprite(new THREE.Color(tint || '#ff6a20'), 0.6, g, 1.15);
-      for (let i = 0; i < 3; i++) { const p = mk(geo('w_prong', () => new THREE.ConeGeometry(0.015, 0.22, 4)), wood, g, 0, 1.08, 0); p.rotation.z = Math.cos(i / 3 * TAU) * 0.5; p.rotation.x = Math.sin(i / 3 * TAU) * 0.5; } break;
+    case 'staff': { // a mage's staff: thick shaft, metal collars, a curled crook cradling a big glowing crystal (no blade, so it never reads as a spear)
+      mk(geo('w_staff2', () => jitterGeo(new THREE.CylinderGeometry(0.034, 0.042, 1.75, 7, 8).translate(0, 0.22, 0), 0.02, 9)), wood, g);
+      for (const y of [-0.62, 0.5, 1.02]) mk(geo('w_scol', () => new THREE.CylinderGeometry(0.05, 0.05, 0.06, 8)), metal, g, 0, y, 0);
+      const crook = mk(geo('w_crook', () => new THREE.TorusGeometry(0.13, 0.026, 6, 14, Math.PI * 1.55).rotateZ(-Math.PI * 0.27)), wood, g, 0, 1.2, 0);
+      const cm = M('gem' + (tint || ''), { color: tint || '#ff7a30', emissive: tint || '#ff5a10', ei: 2.4, rough: .15 });
+      mk(geo('w_orb2', () => new THREE.OctahedronGeometry(0.1, 1).scale(0.85, 1.25, 0.85)), cm, g, 0, 1.2, 0); glowSprite(new THREE.Color(tint || '#ff6a20'), 0.9, g, 1.2);
+      mk(geo('w_sfoot', () => new THREE.ConeGeometry(0.04, 0.1, 6).rotateX(Math.PI)), metal, g, 0, -0.7, 0); break;
     }
     case 'wand': {
       mk(geo('w_wand', () => new THREE.CylinderGeometry(0.014, 0.022, 0.42, 6).translate(0, 0.12, 0)), M('bone', { tex: 'bone' }), g);
@@ -4870,7 +4872,7 @@ const KK = {
   },
   mount(rig, slot, vis, tint) {
     const name = this.WEAP[vis], src = name && this.lib[name];
-    if (src) { const o = src.clone(); slot.add(o); return o; }
+    if (src) { const o = src.clone(); slot.add(o); if (vis === 'staff') { const gs = glowSprite(new THREE.Color(tint || '#9fe8ff'), 0.6, o, 0.85); gs.material.opacity = 0.55; } return o; }
     const holder = new THREE.Group(); slot.add(holder); rig.root.updateMatrixWorld(true);
     const ws = slot.getWorldScale(new THREE.Vector3()).x / (rig.root.getWorldScale(new THREE.Vector3()).x || 1) || 1; holder.scale.setScalar(1 / ws);
     holder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.axis);
@@ -4880,7 +4882,7 @@ const KK = {
     for (const k of ['weapon', 'shieldMesh', 'bowMesh']) if (rig[k]) { rig[k].parent && rig[k].parent.remove(rig[k]); rig[k] = null; }
     if (vis && rig.handR) rig.weapon = this.mount(rig, rig.handR, vis, tint);
     rig.two = vis === 'staff' || vis === 'polearm' || vis === 'bow';
-    rig.bow = vis === 'bow';
+    rig.bow = vis === 'bow'; rig.staff = vis === 'staff'; rig.staffFix = false;
     if (shield && rig.handL) { const src = this.lib[this.SHIELD[shield] || 'Round_Shield']; if (src) { const o = src.clone(); rig.handL.add(o); rig.shieldMesh = o; } }
     if (rig.handGlow) rig.handGlow.visible = !rig.shieldMesh;
     rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -4920,6 +4922,10 @@ const KK = {
     else if (a && /Running|Walking/.test(rig.cur)) a.timeScale = clamp((st.speed || 3) / (rig.cur === 'Running_A' ? 5.2 : 2.2), 0.5, 1.9);
     else if (a && rig.cur === '2H_Melee_Attack_Spinning') a.timeScale = 1.6;
     rig.mixer.update(dt); if (rig.head) rig.head.scale.setScalar(rig.hs);
+    // a staff stands upright, crystal on top, in the two-handed idle pose instead of pointing forward like a spear
+    if (rig.staff && rig.weapon && !rig.staffFix && rig.cur === '2H_Melee_Idle' && rig.act[rig.cur] && rig.act[rig.cur].time > 0.25) { rig.staffFix = true; try { const w = rig.weapon; rig.root.updateMatrixWorld(true);
+      const qh = rig.handR.getWorldQuaternion(new THREE.Quaternion()), qr = rig.root.getWorldQuaternion(new THREE.Quaternion()); w.quaternion.copy(qh.invert().multiply(qr).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.25)));
+      const v = new THREE.Vector3(0, -0.35, 0).applyQuaternion(w.quaternion); w.position.add(v); } catch (e) { } }
   },
   // swap an existing creature's figure (used for the Grave Chanter)
   reskin(a, key) {
@@ -5857,7 +5863,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v111';
+const HM_VERSION = 'v112';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },

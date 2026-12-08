@@ -65,7 +65,7 @@ const KK = {
   },
   mount(rig, slot, vis, tint) {
     const name = this.WEAP[vis], src = name && this.lib[name];
-    if (src) { const o = src.clone(); slot.add(o); return o; }
+    if (src) { const o = src.clone(); slot.add(o); if (vis === 'staff') { const gs = glowSprite(new THREE.Color(tint || '#9fe8ff'), 0.6, o, 0.85); gs.material.opacity = 0.55; } return o; }
     const holder = new THREE.Group(); slot.add(holder); rig.root.updateMatrixWorld(true);
     const ws = slot.getWorldScale(new THREE.Vector3()).x / (rig.root.getWorldScale(new THREE.Vector3()).x || 1) || 1; holder.scale.setScalar(1 / ws);
     holder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.axis);
@@ -75,7 +75,7 @@ const KK = {
     for (const k of ['weapon', 'shieldMesh', 'bowMesh']) if (rig[k]) { rig[k].parent && rig[k].parent.remove(rig[k]); rig[k] = null; }
     if (vis && rig.handR) rig.weapon = this.mount(rig, rig.handR, vis, tint);
     rig.two = vis === 'staff' || vis === 'polearm' || vis === 'bow';
-    rig.bow = vis === 'bow';
+    rig.bow = vis === 'bow'; rig.staff = vis === 'staff'; rig.staffFix = false;
     if (shield && rig.handL) { const src = this.lib[this.SHIELD[shield] || 'Round_Shield']; if (src) { const o = src.clone(); rig.handL.add(o); rig.shieldMesh = o; } }
     if (rig.handGlow) rig.handGlow.visible = !rig.shieldMesh;
     rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -115,6 +115,10 @@ const KK = {
     else if (a && /Running|Walking/.test(rig.cur)) a.timeScale = clamp((st.speed || 3) / (rig.cur === 'Running_A' ? 5.2 : 2.2), 0.5, 1.9);
     else if (a && rig.cur === '2H_Melee_Attack_Spinning') a.timeScale = 1.6;
     rig.mixer.update(dt); if (rig.head) rig.head.scale.setScalar(rig.hs);
+    // a staff stands upright, crystal on top, in the two-handed idle pose instead of pointing forward like a spear
+    if (rig.staff && rig.weapon && !rig.staffFix && rig.cur === '2H_Melee_Idle' && rig.act[rig.cur] && rig.act[rig.cur].time > 0.25) { rig.staffFix = true; try { const w = rig.weapon; rig.root.updateMatrixWorld(true);
+      const qh = rig.handR.getWorldQuaternion(new THREE.Quaternion()), qr = rig.root.getWorldQuaternion(new THREE.Quaternion()); w.quaternion.copy(qh.invert().multiply(qr).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.25)));
+      const v = new THREE.Vector3(0, -0.35, 0).applyQuaternion(w.quaternion); w.position.add(v); } catch (e) { } }
   },
   // swap an existing creature's figure (used for the Grave Chanter)
   reskin(a, key) {

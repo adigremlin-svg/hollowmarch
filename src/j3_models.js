@@ -40,11 +40,13 @@ function buildWeapon(vis, tint) {
       const bl = geo('w_pbl', () => { const s = new THREE.Shape(); s.moveTo(-0.03, 0); s.lineTo(0.04, 0); s.quadraticCurveTo(0.18, 0.15, 0.04, 0.42); s.lineTo(0, 0.5); s.lineTo(-0.03, 0.3); s.closePath(); const e = ext(s, 0.014, 0.008); e.translate(0, 1.28, -0.007); return e; });
       mk(bl, metal, g); mk(geo('w_pcol', () => new THREE.CylinderGeometry(0.035, 0.035, 0.08, 6)), metal, g, 0, 1.28, 0); break;
     }
-    case 'staff': {
-      mk(geo('w_staff', () => jitterGeo(new THREE.CylinderGeometry(0.025, 0.035, 1.7, 6, 8).translate(0, 0.25, 0), 0.025, 9)), wood, g);
-      const cm = M('gem', { color: tint || '#ff7a30', emissive: tint || '#ff5a10', ei: 2.2, rough: .2 });
-      mk(geo('w_orb', () => new THREE.OctahedronGeometry(0.07, 0)), cm, g, 0, 1.15, 0); glowSprite(new THREE.Color(tint || '#ff6a20'), 0.6, g, 1.15);
-      for (let i = 0; i < 3; i++) { const p = mk(geo('w_prong', () => new THREE.ConeGeometry(0.015, 0.22, 4)), wood, g, 0, 1.08, 0); p.rotation.z = Math.cos(i / 3 * TAU) * 0.5; p.rotation.x = Math.sin(i / 3 * TAU) * 0.5; } break;
+    case 'staff': { // a mage's staff: thick shaft, metal collars, a curled crook cradling a big glowing crystal (no blade, so it never reads as a spear)
+      mk(geo('w_staff2', () => jitterGeo(new THREE.CylinderGeometry(0.034, 0.042, 1.75, 7, 8).translate(0, 0.22, 0), 0.02, 9)), wood, g);
+      for (const y of [-0.62, 0.5, 1.02]) mk(geo('w_scol', () => new THREE.CylinderGeometry(0.05, 0.05, 0.06, 8)), metal, g, 0, y, 0);
+      const crook = mk(geo('w_crook', () => new THREE.TorusGeometry(0.13, 0.026, 6, 14, Math.PI * 1.55).rotateZ(-Math.PI * 0.27)), wood, g, 0, 1.2, 0);
+      const cm = M('gem' + (tint || ''), { color: tint || '#ff7a30', emissive: tint || '#ff5a10', ei: 2.4, rough: .15 });
+      mk(geo('w_orb2', () => new THREE.OctahedronGeometry(0.1, 1).scale(0.85, 1.25, 0.85)), cm, g, 0, 1.2, 0); glowSprite(new THREE.Color(tint || '#ff6a20'), 0.9, g, 1.2);
+      mk(geo('w_sfoot', () => new THREE.ConeGeometry(0.04, 0.1, 6).rotateX(Math.PI)), metal, g, 0, -0.7, 0); break;
     }
     case 'wand': {
       mk(geo('w_wand', () => new THREE.CylinderGeometry(0.014, 0.022, 0.42, 6).translate(0, 0.12, 0)), M('bone', { tex: 'bone' }), g);
