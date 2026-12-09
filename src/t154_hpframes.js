@@ -1,0 +1,20 @@
+// v121: Meshy health bar frames: phone shot with a plain pack, a champion pack and a boss, all hit
+const { chromium } = require('playwright'); const path = require('path'); const DIR = __dirname;
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: +(process.env.DPR || 1) }); const pg = await ctx.newPage(); const errs = [];
+  pg.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('GPU stall'))) errs.push(m.type() + ': ' + m.text()); }); pg.on('pageerror', e => errs.push(e.message));
+  await ctx.route('**/*', async r => { const u = r.request().url(); if (u.includes('three@0.160.0/')) return r.fulfill({ path: path.join(DIR, 'package', u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });
+    if (u.startsWith('http://game.test/')) return r.fulfill({ path: path.join(DIR, 'index.html'), contentType: 'text/html' }); if (u.includes('fonts.g')) return r.fulfill({ body: '' }); return r.continue(); });
+  await pg.goto('http://game.test/index.html'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 120000 });
+  await pg.tap('.card[data-c="warden"]'); await pg.tap('#bBegin'); await pg.waitForTimeout(800);
+  const Z = process.env.ZOOM || 0; await pg.evaluate((Z) => { for (let i = 0; i < Z; i++) document.querySelector('canvas').dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true })); }, +Z);
+  const R = await pg.evaluate(() => { const p = __G.player; p.tut = -1; p.maxLife = p.life = 1e6; __H.changeZone('wild', 'start'); const z = __G.zone;
+    z.monsters.forEach(m => { if (Math.hypot(m.x - p.x, m.z - p.z) < 30) __kill(m, p); });
+    const near = z.monsters.filter(m => !m.dead).sort((a, c) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(c.x - p.x, c.z - p.z));
+    const plain = near.filter(m => !m.boss && !m.unique && !m.champ).slice(0, 3), big = near.filter(m => m.unique || m.champ).slice(0, 1);
+    const L = [...plain, ...big]; const spots = [[2.5, -1.5], [3.5, 1.2], [-2.5, -2], [-3, 1.5]];
+    L.forEach((m, i) => { const [dx, dz] = spots[i]; m.x = p.x + dx; m.z = p.z + dz; m.mesh.position.set(m.x, m.mesh.position.y, m.z); m.state = 'idle'; m.life = m.maxLife * [0.8, 0.45, 0.15, 0.6][i]; __H.step(0); __MBAR.touch(m); });
+    __H.step(0.05); return { n: L.length, kinds: L.map(m => (m.unique ? 'U' : m.champ ? 'C' : 'n') + ':' + (m.mbar && m.mbar.frame ? 'frame' : 'none')) }; });
+  await pg.evaluate(() => document.querySelectorAll('.toast,#toasts>*,#zoneTitle').forEach(e => e.remove())); await pg.waitForTimeout(800); await pg.screenshot({ path: '/tmp/hpf_game.png' });
+  const B = await pg.evaluate(() => { const p = __G.player; const z = __G.zone; z.monsters.forEach(m => m.dead || __kill(m, p)); const m = __spawn(z, 'matriarch', p.x + 4, p.z - 1, 3); m.state = 'idle'; m.life = m.maxLife * 0.6; __MBAR.touch(m); __H.step(0.05); return !!(m.mbar && m.mbar.frame); }).catch(e => 'nospawn ' + e.message);
+  const D = await pg.evaluate(() => __G.zone.monsters.filter(m => !m.dead && Math.hypot(m.x-__G.player.x,m.z-__G.player.z)<8).map(m => { const f = m.mbar && m.mbar.frame; if (!f) return [m.name, !!m.mbar, m.mbar && m.mbar.g.visible]; f.geometry.computeBoundingBox(); const bb = f.geometry.boundingBox; return [m.name,m.champ||m.unique?'big':'n', f.visible, f.material.map.image.complete, f.material.map.image.naturalWidth, bb.min.x.toFixed(2), bb.max.x.toFixed(2), bb.min.y.toFixed(2), bb.max.y.toFixed(2), m.mbar.w.toFixed(2), m.mbar.g.visible]; })); console.log(JSON.stringify(D)); await pg.evaluate(() => document.querySelectorAll('.toast,#toasts>*,#zoneTitle').forEach(e => e.remove())); await pg.waitForTimeout(600); await pg.screenshot({ path: '/tmp/hpf_boss.png' }); console.log(JSON.stringify(R), B); console.log('ERRORS', errs.filter(e => !/TUNNEL|favicon/.test(e)).slice(0, 8).join('\n')); await b.close(); })();
