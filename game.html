@@ -2359,7 +2359,7 @@ function updatePlayer(dt) {
       }
     }
   }
-  if (moving && !p.spin) { p.stepT = (p.stepT || 0) - dt; if (p.stepT <= 0) { p.stepT = G.run && p.stam > 1 ? 0.3 : 0.44; AudioSys.play(G.zone.id === 'wild' ? 'step_mud' : ['town', 'saltreach', 'barrens'].includes(G.zone.id) ? 'step_dirt' : 'step_stone', 0.4); } }
+  if (moving && !p.spin) { p.stepT = (p.stepT || 0) - dt; if (p.stepT <= 0) { p.stepT = G.run && p.stam > 1 ? 0.36 : 0.44; AudioSys.play(G.zone.id === 'wild' ? 'step_mud' : ['town', 'saltreach', 'barrens'].includes(G.zone.id) ? 'step_dirt' : 'step_stone', 0.4); } }
   if (!p.spin && p.busy <= 0) A.state = moving ? (G.run && p.stam > 1 ? 'run' : 'walk') : 'idle'; A.speed = runSpd;
   const safe = ZONES[G.zone.id].safe;
   p.stam = Math.min(S.maxStam, p.stam + (moving ? 2 : 6) * dt);
@@ -5863,7 +5863,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v122';
+const HM_VERSION = 'v123';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -11859,6 +11859,31 @@ netRender = wrap(netRender, function (orig, ...a) { const r = orig(...a); try { 
   d.textContent = PL2('Together: +8% damage and 6% less damage taken near each other, +15% experience and +25% magic find for each friend on the map, an extra cache from every boss, and you can revive each other by standing over a fallen friend.', 'Împreună: +8% damage și 6% damage primit în minus când sunteți aproape, +15% experiență și +25% șansă de iteme magice pentru fiecare prieten de pe hartă, o pradă în plus de la fiecare boss, și vă puteți reînvia stând lângă prietenul căzut.'); el.appendChild(d); } } catch (e) { } return r; });
 window.__PTY = { PTY, ptyRevive, partyUnique, ptyAltarTick, revive: () => ptyRevive('test') };
 window.__PTYT = { cast: (k, L) => { const p = G.player; return EXTRA_SKILLS[k](p, L, p.S, p.x + 1, p.z, null, 1, 1, 0); }, altar: ([x, z]) => makeObject(G.zone, { k: 'ev_altar', x, z, rot: 0 }) };
+// ===================== v123: calmer run cycle, item sheet closes on any tap outside it =====================
+// the hero ran at ~4 steps a second (Run clip sped up to the move speed); now ~2.8 steps a second at normal speed,
+// a little faster with speed boosts, never above 1.15x the clip
+KK.anim = wrap(KK.anim, function (orig, rig, st, dt) {
+  orig.call(this, rig, st, dt);
+  if (!rig || !st || st.dead || rig.cur !== 'Running_A') return;
+  const a = rig.act && rig.act.Running_A; if (!a) return;
+  const sp = st.speed || 3, f = Math.sqrt(sp / 6.2);
+  if (rig.mm && a.getClip().name === 'Run') a.timeScale = clamp(0.9 * f * (1.9 / (rig.C.h || 1.9)), 0.55, 1.15);
+  else if (!rig.mm) a.timeScale = clamp(0.85 * f, 0.5, 1.1);
+});
+window.__RUNTS = rig => { const a = rig && rig.act && rig.act[rig.cur]; return a ? a.timeScale : null; };
+
+// item sheet (touch): a tap anywhere outside it closes it, closing a window closes it too,
+// and the action buttons stay pinned at the bottom so Close never needs scrolling
+function sheetOutside(e) {
+  const el = $('#tsheet'); if (!el || el.hidden || el.contains(e.target)) return;
+  TOUCH.hideSheet();
+}
+addEventListener('pointerdown', sheetOutside, { capture: true });
+addEventListener('touchstart', sheetOutside, { capture: true, passive: true });
+UI.close = wrap(UI.close, function (orig, k) { const r = orig.call(this, k); TOUCH.hideSheet(); return r; });
+document.head.insertAdjacentHTML('beforeend', `<style>
+#tsheet .acts{position:sticky;bottom:-10px;margin:10px -10px -10px;padding:8px 10px 10px;background:rgba(8,6,4,.98);border-top:1px solid var(--edge)}
+</style>`);
 // ===================== v88: dedicated server mode =====================
 // The same game, opened by the server (server/hollowmarch-server.js) with ?srv=world or ?srv=keep&z=<map>&dk=<d.T>.
 // - srv=world: the always-on world relay ("hub"). It has no hero anyone sees; players who are the hub hand it over to it.
