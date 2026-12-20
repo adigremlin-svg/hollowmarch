@@ -182,7 +182,7 @@ KK.build = wrap(KK.build, function (orig, key, preset) {
 // walking and running speed of the Meshy cycles
 KK.anim = wrap(KK.anim, function (orig, rig, st, dt) {
   orig.call(this, rig, st, dt);
-  if (rig && rig.mm && !st.dead) { const a = rig.act[rig.cur]; if (a && /Running|Walking/.test(rig.cur)) { const ref = (rig.cur === 'Running_A' && a.getClip().name === 'Run') ? 4.6 : 1.9; a.timeScale = clamp((st.speed || 3) / ref * (1.9 / (rig.C.h || 1.9)), 0.5, 2.0); } }
+  if (rig && rig.mm && !st.dead) { const a = rig.act[rig.cur]; if (a && /Running|Walking/.test(rig.cur) && !(KK.runTs && KK.runTs(rig, st, a))) { const ref = (rig.cur === 'Running_A' && a.getClip().name === 'Run') ? 4.6 : 1.9; a.timeScale = clamp((st.speed || 3) / ref * (1.9 / (rig.C.h || 1.9)), 0.5, 2.0); } }
 });
 // bosses: the Meshy model wins over the Quaternius / KayKit stand-ins
 buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && (C.boss || C.npc || C.mob || C.merc) && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
