@@ -76,16 +76,33 @@ UI.drawMap = function () {
   for (const [col, t] of L) { c.fillStyle = col; c.beginPath(); c.arc(lx, ly - 4, 4, 0, TAU); c.fill(); c.fillStyle = 'rgba(235,225,205,.9)'; c.fillText(t, lx + 10, ly); ly += 16; }
 };
 // minimap in the top right corner, under the buttons
+// v130: the minimap picks a size and a place where it covers no button (short phones: the skill buttons reach up high)
+const MAP2_SEL = 'button, .tbtn, .tb, #belt, #tpad > *, #partyHud, #bufbar, .globe, #orbL, #orbR';
+// screen rect -> game (#app) rect; on a portrait phone #app is turned 90 degrees (html.rot)
+function map2R(r) { if (!ROT) return r; const w = innerWidth; return { left: r.top, right: r.bottom, top: w - r.right, bottom: w - r.left, width: r.height, height: r.width }; }
+function map2Obstacles() { const out = [];
+  for (const el of document.querySelectorAll(MAP2_SEL)) { if (el === MAP2.cv || el.closest('#title') || el.closest('#minimap')) continue; const r = map2R(el.getBoundingClientRect()); if (r.width < 4 || r.height < 4) continue;
+    if (r.right < 0 || r.bottom < 0 || r.left > VW() || r.top > VH()) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
+    if (el.closest('.panel,.win,#menu,#death') && !el.closest('#hud')) continue; out.push(r); }
+  return out; }
+function map2Place() {
+  const tb = map2R($('#topbar').getBoundingClientRect()), W = VW(), H = VH(), obs = map2Obstacles(), max = Math.round(Math.max(110, Math.min(190, Math.min(W, H) * 0.36)));
+  const free = (l, t, s) => l >= 4 && t >= 4 && l + s <= W - 4 && t + s <= H - 4 && !obs.some(r => l < r.right + 6 && l + s > r.left - 6 && t < r.bottom + 6 && t + s > r.top - 6);
+  const A = s => [0, tb.bottom + 8, s, tb.right - s], B = s => [0, tb.top, s, tb.left - 8 - s];
+  const tries = []; for (let s = max; s >= 120; s -= 6) tries.push(A(s)); for (let s = Math.min(max, 150); s >= 96; s -= 6) tries.push(B(s)); for (let s = 114; s >= 84; s -= 6) tries.push(A(s)); for (let s = 90; s >= 72; s -= 6) tries.push(B(s));
+  for (const [, t, s, l] of tries) if (free(l, t, s)) return { l: Math.round(l), t: Math.round(t), s };
+  return { l: Math.round(tb.left - 8 - 72), t: Math.round(tb.top), s: 72 }; }
 function map2Mini() {
   const cv = MAP2.cv, show = MAP2.mode === 1 && !inTitle && G.player && G.zone && !$('#topbar').hidden;
-  if (!show) { if (!cv.hidden) cv.hidden = true; return; }
-  const tb = $('#topbar').getBoundingClientRect(), size = Math.round(Math.max(110, Math.min(190, Math.min(VW(), VH()) * 0.36))), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (!show) { if (!cv.hidden) cv.hidden = true; MAP2.pl = null; return; }
   if (cv.hidden) cv.hidden = false;
-  const top = Math.round(tb.bottom + 8) + 'px'; if (cv.style.top !== top) cv.style.top = top;
+  const now = performance.now(); if (!MAP2.pl || now - MAP2.plT > 500) { MAP2.plT = now; MAP2.pl = map2Place(); }
+  const P = MAP2.pl, size = P.s, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const top = P.t + 'px', left = P.l + 'px'; if (cv.style.top !== top) cv.style.top = top; if (cv.style.left !== left) { cv.style.left = left; cv.style.right = 'auto'; }
   if (cv.width !== size * dpr) { cv.width = cv.height = size * dpr; cv.style.width = cv.style.height = size + 'px'; }
   const c = MAP2.c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.save(); c.scale(dpr, dpr);
   c.beginPath(); c.arc(size / 2, size / 2, size / 2, 0, TAU); c.clip();
-  map2Draw(c, { S: 5, cx: size / 2, cy: size / 2, R: Math.ceil(size / 5 / 1.2), mini: true });
+  map2Draw(c, { S: size < 110 ? 4 : 5, cx: size / 2, cy: size / 2, R: Math.ceil(size / 4 / 1.2), mini: true });
   c.restore();
 }
 UI.update = wrap(UI.update, function (orig, ...a) { const r = orig.apply(this, a); try { MAP2.t -= 1; if (MAP2.mode === 1) { if (MAP2.t <= 0) { MAP2.t = 4; map2Mini(); } } else if (!MAP2.cv.hidden) MAP2.cv.hidden = true; } catch (e) { console.warn('minimap', e); } return r; });
