@@ -5863,7 +5863,7 @@ window.__MB = MINIBOSS;
 // Script errors are kept in a small local log (Menu > "Error log") and, on the website, sent once each to the
 // Firestore collection "errors" (create-only, nobody can read them back from the game). No personal data: the message,
 // where it happened in the code, the game version, zone, class, level and a short device description.
-const HM_VERSION = 'v128';
+const HM_VERSION = 'v129';
 const ERRLOG = {
   list: (() => { try { return JSON.parse(lsGet('hollowmarch_errlog') || '[]'); } catch (e) { return []; } })(), seen: new Set(), sent: 0,
   dev() { const u = navigator.userAgent; return (/Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Other') + ' ' + ((u.match(/(Chrome|Firefox|Safari|Edg)\/\d+/) || [''])[0]) + ' ' + innerWidth + 'x' + innerHeight; },
@@ -11888,7 +11888,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 // v125: Adrian finds the stride too wide: the run clip's legs swing less (thigh/knee/foot keys pulled 45% toward
 // their average pose), arms a little less, the body bobs less. Done once per Run clip, in place, before any rig plays it.
-const RUNDAMP = { leg: 0.55, arm: 0.75, bob: 0.5 };
+const RUNDAMP = { leg: 0.33, arm: 0.6, bob: 0.4 }; // v129: Adrian wants an even shorter stride (was 0.55 / 0.75 / 0.5)
 function dampRunClip(clip) {
   if (!clip || clip.userData_damped) return clip; clip.userData_damped = true;
   const T = THREE, m = new T.Quaternion(), q = new T.Quaternion();

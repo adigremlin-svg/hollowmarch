@@ -27,7 +27,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 // v125: Adrian finds the stride too wide: the run clip's legs swing less (thigh/knee/foot keys pulled 45% toward
 // their average pose), arms a little less, the body bobs less. Done once per Run clip, in place, before any rig plays it.
-const RUNDAMP = { leg: 0.55, arm: 0.75, bob: 0.5 };
+const RUNDAMP = { leg: 0.33, arm: 0.6, bob: 0.4 }; // v129: Adrian wants an even shorter stride (was 0.55 / 0.75 / 0.5)
 function dampRunClip(clip) {
   if (!clip || clip.userData_damped) return clip; clip.userData_damped = true;
   const T = THREE, m = new T.Quaternion(), q = new T.Quaternion();
