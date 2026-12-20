@@ -112,7 +112,7 @@ const KK = {
     rig.prevState = st.state; this.go(rig, want, scrub >= 0 ? 0.08 : 0.18);
     const a = rig.act[rig.cur];
     if (a && scrub >= 0) { const d = a.getClip().duration; a.timeScale = 0; a.time = clamp(scrub, 0, 0.999) * d * 0.85; }
-    else if (a && /Running|Walking/.test(rig.cur)) a.timeScale = clamp((st.speed || 3) / (rig.cur === 'Running_A' ? 5.2 : 2.2), 0.5, 1.9);
+    else if (a && /Running|Walking/.test(rig.cur)) a.timeScale = (KK.runTs && KK.runTs(rig, st, a)) || clamp((st.speed || 3) / (rig.cur === 'Running_A' ? 5.2 : 2.2), 0.5, 1.9);
     else if (a && rig.cur === '2H_Melee_Attack_Spinning') a.timeScale = 1.6;
     rig.mixer.update(dt); if (rig.head) rig.head.scale.setScalar(rig.hs);
     // a staff stands upright, crystal on top, in the two-handed idle pose instead of pointing forward like a spear

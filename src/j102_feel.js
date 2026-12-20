@@ -1,14 +1,15 @@
 // ===================== v123: calmer run cycle, item sheet closes on any tap outside it =====================
 // v123: ~2.8 steps a second (was ~4); v124 ~1.9; v125 ~1.55 steps a second at normal speed,
 // a little faster with speed boosts, never above 0.66x the clip
-KK.anim = wrap(KK.anim, function (orig, rig, st, dt) {
-  orig.call(this, rig, st, dt);
-  if (!rig || !st || st.dead || rig.cur !== 'Running_A') return;
-  const a = rig.act && rig.act.Running_A; if (!a) return;
+// v127 fix: this has to be set BEFORE the mixer advances (j27 KK.anim), otherwise j27's speed/5.2 (~1.2x) was what
+// actually played and v123-v125's slower cadence never reached the screen
+KK.runTs = function (rig, st, a) {
+  if (!rig || rig.cur !== 'Running_A' || !(rig.C && (rig.C.hero || rig.C.merc))) return 0;
   const sp = st.speed || 3, f = Math.sqrt(sp / 6.2);
-  if (rig.mm && a.getClip().name === 'Run') a.timeScale = clamp(0.5 * f * (1.9 / (rig.C.h || 1.9)), 0.36, 0.66);
-  else if (!rig.mm) a.timeScale = clamp(0.5 * f, 0.36, 0.66);
-});
+  if (rig.mm && a.getClip().name === 'Run') return clamp(0.5 * f * (1.9 / (rig.C.h || 1.9)), 0.36, 0.66);
+  if (!rig.mm) return clamp(0.5 * f, 0.36, 0.66);
+  return 0;
+};
 window.__RUNTS = rig => { const a = rig && rig.act && rig.act[rig.cur]; return a ? a.timeScale : null; };
 
 // item sheet (touch): a tap anywhere outside it closes it, closing a window closes it too,
