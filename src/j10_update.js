@@ -75,7 +75,7 @@ function updatePlayer(dt) {
       }
     }
   }
-  if (moving && !p.spin) { p.stepT = (p.stepT || 0) - dt; if (p.stepT <= 0) { p.stepT = G.run && p.stam > 1 ? 0.36 : 0.44; AudioSys.play(G.zone.id === 'wild' ? 'step_mud' : ['town', 'saltreach', 'barrens'].includes(G.zone.id) ? 'step_dirt' : 'step_stone', 0.4); } }
+  if (moving && !p.spin) { p.stepT = (p.stepT || 0) - dt; if (p.stepT <= 0) { p.stepT = G.run && p.stam > 1 ? 0.52 : 0.6; AudioSys.play(G.zone.id === 'wild' ? 'step_mud' : ['town', 'saltreach', 'barrens'].includes(G.zone.id) ? 'step_dirt' : 'step_stone', 0.4); } }
   if (!p.spin && p.busy <= 0) A.state = moving ? (G.run && p.stam > 1 ? 'run' : 'walk') : 'idle'; A.speed = runSpd;
   const safe = ZONES[G.zone.id].safe;
   p.stam = Math.min(S.maxStam, p.stam + (moving ? 2 : 6) * dt);
