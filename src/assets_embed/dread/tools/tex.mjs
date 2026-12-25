@@ -1,0 +1,9 @@
+// tex.mjs export dir | import dir outdir : pull / put back textures of assets_embed/mm models
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'; import fs from 'fs'; import { meshopt } from '@gltf-transform/functions';
+const [mode, src, tex, out, ...keys] = process.argv.slice(2); await MeshoptDecoder.ready; await MeshoptEncoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
+for (const k of keys) { const d = await io.read(`${src}/${k}.glb`), m = d.getRoot().listMaterials()[0], T = m.getBaseColorTexture();
+  if (mode === 'export') { d.getRoot().listTextures().forEach(t => { const w = t === T ? 'base' : t === m.getNormalTexture() ? 'normal' : t === m.getMetallicRoughnessTexture() ? 'mr' : t === m.getEmissiveTexture() ? 'emis' : 'x'; fs.writeFileSync(`${tex}/${k}_${w}.img`, t.getImage()); console.log(k, w, t.getSize(), t.getImage().length); }); }
+  else { T.setImage(fs.readFileSync(`${tex}/${k}.webp`)).setMimeType('image/webp'); const N = m.getNormalTexture(); if (N && fs.existsSync(`${tex}/${k}_n.webp`)) N.setImage(fs.readFileSync(`${tex}/${k}_n.webp`)).setMimeType('image/webp'); const R = m.getMetallicRoughnessTexture(); if (R) { m.setMetallicRoughnessTexture(null); R.dispose(); m.setMetallicFactor(0.1).setRoughnessFactor(0.85); }
+    if (fs.existsSync(`${tex}/${k}_e.webp`)) { m.setEmissiveTexture(d.createTexture('glow').setImage(fs.readFileSync(`${tex}/${k}_e.webp`)).setMimeType('image/webp')).setEmissiveFactor([1, 1, 1]); }
+    const { EXTTextureWebP } = await import('@gltf-transform/extensions'); d.createExtension(EXTTextureWebP).setRequired(true); await io.write(`${out}/${k}.glb`, d); console.log(k, fs.statSync(`${src}/${k}.glb`).size, '->', fs.statSync(`${out}/${k}.glb`).size); } }
