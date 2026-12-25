@@ -1,0 +1,65 @@
+{
+ "skull": {
+  "raw": "/tmp/w/dr/skull.glb",
+  "clips": {},
+  "tex": 256
+ },
+ "wings": {
+  "raw": "/tmp/w/dr/wings.glb",
+  "clips": {
+   "Idle": [
+    "All",
+    1.5,
+    2.6,
+    1
+   ],
+   "Flap": [
+    "All",
+    2.2,
+    4.6,
+    1
+   ]
+  },
+  "tex": 256
+ },
+ "spider": {
+  "raw": "/tmp/w/raw/sw_spider.glb",
+  "rot": [
+   0,
+   -0.70710678,
+   0,
+   0.70710678
+  ],
+  "clips": {
+   "Idle": "idle1",
+   "Run": "walk",
+   "Attack": "attack1"
+  },
+  "tex": 512
+ },
+ "sword4": {
+  "raw": "/tmp/w/dr/T4SwordGood.glb",
+  "clips": {},
+  "tex": 256
+ },
+ "sword3": {
+  "raw": "/tmp/w/dr/T3SwordGood.glb",
+  "clips": {},
+  "tex": 256
+ },
+ "sword2": {
+  "raw": "/tmp/w/dr/T2SwordGood.glb",
+  "clips": {},
+  "tex": 256
+ },
+ "hammer": {
+  "raw": "/tmp/w/dr/T4HammerGood.glb",
+  "clips": {},
+  "tex": 256
+ },
+ "axe": {
+  "raw": "/tmp/w/dr/BasicAxe.glb",
+  "clips": {},
+  "tex": 256
+ }
+}

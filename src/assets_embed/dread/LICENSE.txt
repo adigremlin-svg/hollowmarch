@@ -1,0 +1,16 @@
+Parts used on the bosses, named foes and Act V monsters (v133). All were converted to glTF, cut, recoloured and simplified.
+Adapted versions of CC BY-SA files are offered under the same licence.
+CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/   CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+
+wings.glb   wings of the wyvern, Clint Bellanger, Flare (https://github.com/flareteam/flare-game, art_src)       CC BY 3.0
+skull.glb   head of the skeleton, Clint Bellanger, Flare                                                          CC BY 3.0
+spider.glb  spider, Summoning Wars team (https://github.com/paroj/sumwars; artists in ../beasts/LICENSE.txt)      CC BY-SA 3.0
+From OpenDungeons (https://github.com/OpenDungeons/OpenDungeons, see its CREDITS file):
+hammer.glb  T4HammerGood, AriseAgain, https://sketchfab.com/models/3a56aaa4f3744bbd8136794bfc91cb86               CC BY-SA
+sword3.glb  T3SwordGood, XAHE, https://sketchfab.com/models/516d7439ad9c49eebb12deda51894b61                      CC BY
+sword4.glb  T4SwordGood, GESY, https://sketchfab.com/models/c2b290ab390f41609362cba70d367bc0                      CC BY
+sword2.glb  T2SwordGood, Quandtum, http://opengameart.org/content/long-sword-%E2%80%93-knights-trust              CC0
+axe.glb     BasicAxe, YD, http://opengameart.org/content/low-poly-axe                                             CC0
+
+The bodies in ../mm were made for Hollowmarch with Meshy; tools/grade.py repainted their textures.
+Horns, thorn limbs, tentacles, crowns, shards, capes and claws are built by src/j108_dread.js.
