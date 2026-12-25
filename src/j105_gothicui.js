@@ -107,6 +107,9 @@ body.wide.creating #title .foot{display:none}body.wide.creating .tform{margin:au
 body.wide.lobby #lobby{position:absolute;left:max(24px,calc(var(--W)*4),env(safe-area-inset-left,0px));top:50%;transform:translateY(-46%);width:min(390px,calc(var(--W)*42));padding:18px 20px}
 #lobby h2{letter-spacing:.09em;color:#e2c48c;padding-bottom:16px;background:var(--g-head) center bottom/80% 24px no-repeat}
 /* ---- small tabs, dialogs, floating windows ---- */
+.snode .rq,.snode .lv,.skslot .k,.bslot .k,.bslot .c,.buff em,.buff span{font-family:'Alegreya Sans',sans-serif}.snode .rq{font-size:12px;letter-spacing:-.01em}
+#tut{border:0;border-radius:0;border-image:var(--g-slot) 24/10px/5px stretch;background:linear-gradient(rgba(22,17,15,.95),rgba(6,4,4,.95));font-family:'Alegreya Sans',sans-serif;padding:14px 18px}#tut .tt{font-family:Cinzel,serif;color:#e2c48c;letter-spacing:.05em}#tut .btn{border-image-width:10px 11px;padding:8px 15px}
+#tut:not([hidden])~#diffBadge,body:has(#tut:not([hidden])) #diffBadge{display:none}
 .stabs .btn,[data-tor],[data-t].btn,.storyrow .btn{border-image-width:9px 9px!important;padding:7px 11px!important;min-width:0}
 .dlg .who{letter-spacing:.07em;color:#e2c48c!important;padding:0 26px 16px 0;background:var(--g-head) left bottom/220px 20px no-repeat}
 .party-modal{border:8px solid #000;border-radius:0;background:radial-gradient(ellipse at 50% 0,rgba(92,18,12,.24),transparent 58%),linear-gradient(rgba(0,0,0,.14),rgba(0,0,0,.66)),var(--g-slate) #0f0d0c;border-image:var(--g-frame) 180/54px/4px stretch;box-shadow:0 0 0 1px #000,0 18px 60px 8px rgba(0,0,0,.85),inset 0 0 40px rgba(0,0,0,.75);font-family:'Alegreya Sans',sans-serif;color:#ddd4c4}
