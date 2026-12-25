@@ -6,6 +6,7 @@
 KK.runTs = function (rig, st, a) {
   if (!rig || rig.cur !== 'Running_A' || !(rig.C && (rig.C.hero || rig.C.merc))) return 0;
   const sp = st.speed || 3, f = Math.sqrt(sp / 6.2);
+  if (a.getClip().run103) return clamp(1.1 * f, 0.8, 1.25); // v134 human run (j109): ~3.1 steps a second, long stride
   if (rig.mm && a.getClip().name === 'Run') return clamp(0.5 * f * (1.9 / (rig.C.h || 1.9)), 0.36, 0.66);
   if (!rig.mm) return clamp(0.5 * f, 0.36, 0.66);
   return 0;
