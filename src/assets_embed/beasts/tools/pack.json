@@ -1,0 +1,441 @@
+{
+"skeleton": {
+"raw": "/tmp/w/raw/fl_skeleton.glb",
+"clips": {
+"Idle": "Idle",
+"Run": "Run",
+"Attack": "Attack",
+"Cast": "Cast",
+"Hit": "Hit",
+"Death": "Death"
+},
+"pingpong": [
+"Idle",
+"Hit"
+],
+"loop": [
+"Run"
+]
+},
+"archer": {
+"raw": "/tmp/w/raw/fl_archer.glb",
+"clips": {
+"Idle": "Idle",
+"Run": "Run",
+"Attack": "Attack",
+"Cast": "Cast",
+"Hit": "Hit",
+"Death": "Death"
+},
+"pingpong": [
+"Idle",
+"Hit"
+],
+"loop": [
+"Run"
+]
+},
+"mage": {
+"raw": "/tmp/w/raw/fl_mage.glb",
+"clips": {
+"Idle": "Idle",
+"Run": "Run",
+"Attack": "Attack",
+"Cast": "Cast",
+"Hit": "Hit",
+"Death": "Death"
+},
+"pingpong": [
+"Idle",
+"Hit"
+],
+"loop": [
+"Run"
+]
+},
+"weak": {
+"raw": "/tmp/w/raw/fl_weak.glb",
+"clips": {
+"Idle": "Idle",
+"Run": "Run",
+"Attack": "Attack",
+"Cast": "Cast",
+"Hit": "Hit",
+"Death": "Death"
+},
+"pingpong": [
+"Idle",
+"Hit"
+],
+"loop": [
+"Run"
+],
+"tris": 2400
+},
+"knight": {
+"raw": "/tmp/w/raw/fl_knight.glb",
+"clips": {
+"Idle": "Idle",
+"Run": "Run",
+"Attack": "Attack",
+"Cast": "Cast",
+"Hit": "Hit",
+"Death": "Death"
+},
+"pingpong": [
+"Idle",
+"Hit"
+],
+"loop": [
+"Run"
+],
+"tris": 3400
+},
+"antlion": {
+"raw": "/tmp/w/raw/fl_antlion.glb",
+"clips": {
+"Idle": "Idle",
+"Run": "Run",
+"Attack": "Attack",
+"Cast": "Cast",
+"Hit": "Hit",
+"Death": "Death"
+},
+"pingpong": [
+"Idle",
+"Hit"
+],
+"loop": [
+"Run"
+]
+},
+"minotaur": {
+"raw": "/tmp/w/raw/fl_minotaur.glb",
+"clips": {
+"Idle": "Idle",
+"Run": "Run",
+"Attack": "Attack",
+"Cast": "Cast",
+"Hit": "Hit",
+"Death": "Death"
+}
+},
+"werewolf": {
+"raw": "/tmp/w/raw/fl_werewolf.glb",
+"clips": {
+"Idle": "Idle",
+"Run": "Run",
+"Attack": "Attack",
+"Cast": "Cast",
+"Hit": "Hit",
+"Death": "Death"
+}
+},
+"rat": {
+"raw": "/tmp/w/raw/b_rat.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "Idle",
+"Walk": "Walk",
+"Run": "Flee",
+"Attack": "Attack1",
+"Hit": "Hurt",
+"Death": "Die"
+}
+},
+"lich": {
+"raw": "/tmp/w/raw/b_lich.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "Idle",
+"Walk": "Walk",
+"Attack": "Attack1",
+"Cast": "castMagicWeak",
+"Death": "Die"
+}
+},
+"troll": {
+"raw": "/tmp/w/raw/b_troll.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": [
+"Idle",
+0,
+4,
+1
+],
+"Walk": "Walk",
+"Run": "Run",
+"Attack": "Attack1",
+"Slam": "Attack2",
+"Hit": [
+"Hurt1",
+0,
+0.7
+],
+"Death": "Die"
+}
+},
+"skull": {
+"raw": "/tmp/w/raw/b_skull.glb",
+"rot": [
+0,
+0.70710678,
+0,
+0.70710678
+],
+"clips": {
+"Idle": [
+"Triggered",
+2.75,
+3.5,
+1
+],
+"Attack": [
+"Triggered",
+3.1,
+4.3,
+1
+]
+},
+"pin": {
+"head": [
+-1.74,
+-1.2,
+0
+]
+}
+},
+"lizard": {
+"raw": "/tmp/w/raw/b_lizard.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "Idle",
+"Run": "Walk",
+"Attack": "Attack1",
+"Death": "Die"
+}
+},
+"kreatur": {
+"raw": "/tmp/w/raw/b_kreatur.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "Idle",
+"Walk": "Walk",
+"Run": "Flee",
+"Attack": "Attack1",
+"Slam": "Attack2",
+"Death": "Die"
+}
+},
+"cultist": {
+"raw": "/tmp/w/raw/b_cultist.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "Idle",
+"Walk": "Walk",
+"Run": "Flee",
+"Attack": "Attack",
+"Cast": "Attack1",
+"Death": "die"
+}
+},
+"orc": {
+"raw": "/tmp/w/raw/b_orc.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "Idle",
+"Walk": "Walk",
+"Run": "Run",
+"Attack": "Attack1",
+"Slam": "Attack2",
+"Hit": "Damage",
+"Death": "Die"
+}
+},
+"lava": {
+"raw": "/tmp/w/raw/b_lava.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "Idle",
+"Walk": "Walk",
+"Run": "Flee",
+"Attack": "Attack1",
+"Death": "Die"
+}
+},
+"goblin": {
+"raw": "/tmp/w/raw/b_goblin.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "Idle",
+"Walk": "Walk",
+"Run": "Flee",
+"Attack": "Attack1",
+"Death": "Die"
+}
+},
+"forest": {
+"raw": "/tmp/w/raw/b_forest.glb",
+"rot": [
+-0.70710678,
+0,
+0,
+0.70710678
+],
+"clips": {
+"Idle": [
+"Idle",
+0,
+4,
+1
+],
+"Walk": "Walk",
+"Attack": "Attack1",
+"Death": "Die"
+}
+},
+"zombie": {
+"raw": "/tmp/w/raw/b_zombie.glb",
+"rot": [
+0,
+-0.70710678,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "idleZombie",
+"Walk": "zombieWalk",
+"Attack": "zombieAttack1",
+"Hit": "impact",
+"Death": "die"
+}
+},
+"imp": {
+"raw": "/tmp/w/raw/b_imp.glb",
+"rot": [
+0,
+-0.70710678,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "idle2",
+"Run": "walk",
+"Attack": "attack1",
+"Slam": "attack2",
+"Cast": "castMagicWeak",
+"Death": "die"
+}
+},
+"hound": {
+"raw": "/tmp/w/raw/b_hound.glb",
+"rot": [
+0,
+-0.70710678,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "idle1",
+"Run": "walk",
+"Attack": "attack",
+"Death": "die"
+},
+"damp": [
+"root",
+"spine1"
+]
+},
+"louse": {
+"raw": "/tmp/w/raw/b_louse.glb",
+"rot": [
+0,
+-0.70710678,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "idle2",
+"Run": "walk",
+"Attack": "attack",
+"Death": "die"
+}
+},
+"glass": {
+"raw": "/tmp/w/raw/b_glass.glb",
+"rot": [
+0,
+-0.70710678,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "idle",
+"Run": "float",
+"Attack": "attack1",
+"Death": "die"
+}
+},
+"bloat": {
+"raw": "/tmp/w/raw/b_bloat.glb",
+"rot": [
+0,
+-0.70710678,
+0,
+0.70710678
+],
+"clips": {
+"Idle": "idleZombie",
+"Walk": "zombieWalk",
+"Attack": "zombieAttack1",
+"Hit": "impact",
+"Death": "die"
+}
+}
+}
