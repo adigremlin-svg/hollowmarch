@@ -78,6 +78,8 @@ if (G3.on) {
   };
   generateZone = wrap(generateZone, function (orig, id) { const z = orig(id); try { G3.plan(z); } catch (e) { console.warn('gothic plan', e); } return z; });
   buildZone = wrap(buildZone, function (orig, z) {
+    // the towns' toy conifers become the same bare trees as the wilds
+    for (const d of z.spec.decor) if (d.k === 'kkm' && /^trees?_/.test(d.m || '')) { d.k = 'tree'; d.s = 0.85 + (Math.abs(Math.sin(d.x * 7.1 + d.z * 3.3))) * 0.35; }
     G3.batch = true; G3.zid = z.id; try { orig(z); } finally { G3.batch = false; }
     try {
       const grp = z.group, list = [...(z._g3 || [])], r = RNG(z.W * 7 + z.id.length); if (!grp) return;
@@ -91,14 +93,14 @@ if (G3.on) {
       for (const d of z._g3 || []) if (d.flame === 1) { flameSprite(root, d.x, 0.5, d.z, 0.24); flameSprite(root, d.x + 0.16, 0.36, d.z - 0.06, 0.18); } else if (d.flame === 2) { flameSprite(root, d.x, 1.5, d.z, 1.3); (z.flames || (z.flames = [])).push({ x: d.x, z: d.z, y: 1.7, ph: Math.random() * 10 }); }
       grp.add(root); collectFlames(root, z);
       // trees and crags: three shapes each, one per chunk
-      let i = 0; grp.traverse(m => { if (!m.isInstancedMesh || m.parent === root) return; const k = m.geometry.userData.g3; if (k !== 'tree0' && k !== 'rock0') return; const v = i++ % 3; m.geometry = G3.geo[k.slice(0, -1) + v]; m.material = G3.mat(G3.kind[k], z.id); m.computeBoundingSphere(); });
+      let i = 0; grp.traverse(m => { if (!m.isInstancedMesh || m.parent === root) return; const k = m.geometry.userData.g3; if (k !== 'tree0' && k !== 'rock0') return; const v = i++ % 3; m.geometry = G3.geo[(k === 'tree0' && !m.castShadow && G3.geo['treeF' + v] ? 'treeF' : k.slice(0, -1)) + v]; m.material = G3.mat(G3.kind[k], z.id); m.computeBoundingSphere(); });
     } catch (e) { console.warn('gothic zone', e); }
   });
 }
 // ---- 2. the ground ----
 const GRND = {
   // region: [saturation, brightness, contrast, damp]
-  Z: { town: [0.72, 1.6, 1.12, 0.3], wild: [0.8, 1.6, 1.15, 0.3], barrens: [0.55, 0.52, 1.25, 0.1], weald: [0.75, 1.5, 1.15, 0.3], steppe: [0.85, 1.7, 1.1, 0.0], rimefold: [0.16, 0.72, 0.95, 0.25], saltreach: [0.6, 0.6, 1.2, 0.25], stillhold: [0.7, 1.15, 1.15, 0.4], emberfall: [0.85, 1.3, 1.1, 0], lastlight: [0.22, 0.72, 1.05, 0.3], def: [0.78, 1.3, 1.12, 0.3] },
+  Z: { town: [0.72, 1.6, 1.12, 0.3], wild: [0.8, 1.6, 1.15, 0.3], barrens: [0.55, 0.52, 1.25, 0.1], weald: [0.75, 1.5, 1.15, 0.3], steppe: [0.85, 1.7, 1.1, 0.0], rimefold: [0.16, 0.72, 0.95, 0.25], saltreach: [0.6, 0.6, 1.2, 0.25], stillhold: [0.7, 1.15, 1.15, 0.4], emberfall: [0.8, 1.9, 1.05, 0], forge1: [0.85, 2.3, 1.05, 0], forge2: [0.85, 2.3, 1.05, 0], pyre: [0.85, 2.1, 1.05, 0], lastlight: [0.22, 0.72, 1.05, 0.3], def: [0.78, 1.3, 1.12, 0.3] },
   noise: null,
   tex() { if (this.noise) return this.noise; const N = 128, a = new Uint8Array(N * N * 4), r = RNG(9091), g = []; for (let o = 0; o < 5; o++) { const k = 4 << o, v = new Float32Array(k * k); for (let i = 0; i < k * k; i++) v[i] = r(); g.push([k, v]); }
     const sm = t => t * t * (3 - 2 * t); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, w = 0, am = 1; for (const [k, v] of g) { const u = x / N * k, q = y / N * k, i = Math.floor(u), j = Math.floor(q), f = sm(u - i), h = sm(q - j), at = (I, J) => v[(J % k) * k + I % k]; s += am * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - h) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * h); w += am; am *= 0.55; }
@@ -128,19 +130,43 @@ const GRND = {
 buildZone = wrap(buildZone, function (orig, z) { orig(z); try { const m = GTEX.mats[z.id], S = z._tw || z.id; if (m) GRND.skin(m, S); if (z._tw) z.group.traverse(o => { const q = o.isMesh && o.material; if (q && q.isMeshStandardMaterial && q.alphaMap && q.map && q.transparent && !q.normalMap && q.roughness > 0.8) GRND.skin(q, S); }); } catch (e) { console.warn('ground skin', e); } });
 // ---- 3. light and colour ----
 { const S = (id, o) => { if (ZONE_LIGHT[id]) Object.assign(ZONE_LIGHT[id], o); };
-  S('town', { hemi: [0x8a90ac, 0x3a2e24, 1.45], sun: [0xb4bee4, 1.9], fog: [0x0a0c14, 0.019] });
-  S('wild', { hemi: [0x7a849e, 0x26201a, 1.45], sun: [0xaebadc, 2.0], fog: [0x0a0e16, 0.020] });
+  S('town', { hemi: [0x8a90ac, 0x3a2e24, 1.95], sun: [0xc2caea, 2.4], fog: [0x0a0c14, 0.019] });
+  S('wild', { hemi: [0x7a849e, 0x26201a, 1.85], sun: [0xbcc6e4, 2.5], fog: [0x0a0e16, 0.020] });
   S('barrens', { hemi: [0x98a0b0, 0x4a4036, 1.15], sun: [0xf0dcc0, 1.7], fog: [0x1a181a, 0.017] });
-  S('weald', { hemi: [0x84927e, 0x282a22, 1.2], sun: [0xc6d4b4, 1.6], fog: [0x0e130e, 0.021] });
-  S('steppe', { hemi: [0x94705e, 0x2a100a, 1.2], sun: [0xff9c68, 1.65] });
+  S('weald', { hemi: [0x84927e, 0x282a22, 1.5], sun: [0xc6d4b4, 2.0], fog: [0x0e130e, 0.021] });
+  S('steppe', { hemi: [0x94705e, 0x2a100a, 1.6], sun: [0xffb084, 2.1] });
   S('rimefold', { hemi: [0x98a2b2, 0x2a2e36, 1.25], sun: [0xd8e0ee, 1.7], fog: [0x101827, 0.021] });
   S('saltreach', { hemi: [0xa8b2c0, 0x4e4a42, 1.3], sun: [0xf4dfc0, 1.75], fog: [0x323c46, 0.014], bg: 0x323c46 });
-  S('stillhold', { hemi: [0x86967f, 0x262c20, 1.35], sun: [0xcbd8aa, 1.5], fog: [0x182016, 0.018] });
+  S('stillhold', { hemi: [0x86967f, 0x262c20, 1.6], sun: [0xcbd8aa, 1.9], fog: [0x182016, 0.018] });
+  S('emberfall', { hemi: [0x9a7a6c, 0x3a1a12, 1.7], sun: [0xffc09a, 1.9] });
   S('lastlight', { hemi: [0x98acc8, 0x303a4a, 1.25], sun: [0xd4e2f8, 1.6], fog: [0x1a2536, 0.017], bg: 0x1a2536 });
+  // a wider pool of lantern light round the hero where the ground is dark
+  for (const [id, v] of [['town', 15], ['wild', 20], ['weald', 18], ['steppe', 20], ['stillhold', 15], ['emberfall', 18], ['forge1', 40], ['forge2', 40], ['pyre', 36]]) { const L = ZONE_LIGHT[id]; if (L) { L.plight = [L.plight[0], v, Math.max(17, L.plight[2])]; if (v > 30) L.hemi = [L.hemi[0], L.hemi[1], L.hemi[2] * 1.7]; } }
   // shadows cool and a little drained, fire and gold keep their colour: folded into the tone mapping every material already runs
   const K = 'tonemapping_pars_fragment', src = THREE.ShaderChunk[K], i = src.indexOf('vec3 ACESFilmicToneMapping'), j = src.indexOf('return saturate( color );', i);
   if (i > 0 && j > 0) THREE.ShaderChunk[K] = src.slice(0, j) + `color = saturate( color ); float gl131 = dot( color, vec3( 0.3, 0.59, 0.11 ) ), gm131 = max( color.r, max( color.g, color.b ) );
 	color = mix( vec3( gl131 ), color, mix( 0.74, 1.04, smoothstep( 0.02, 0.45, gm131 ) ) ); color *= mix( vec3( 0.93, 0.985, 1.08 ), vec3( 1.03, 1.0, 0.95 ), smoothstep( 0.0, 0.5, gl131 ) );
 	color = mix( color, color * color * ( 3.0 - 2.0 * color ), 0.12 );\n\t` + src.slice(j);
 }
+// ---- 4. lava with a rounded, cooling shore instead of stepped tiles ----
+G3.lava = function (z) {
+  const old = z._lavaMesh; if (!old || old.userData.g3) return; const W = z.W, H = z.H, K = 4, w = W * K, h = H * K; let a = new Float32Array(w * h);
+  for (const i of z._lava) { const x = (i % W) * K, y = ((i / W) | 0) * K; for (let q = 0; q < K; q++) a.fill(1, (y + q) * w + x, (y + q) * w + x + K); }
+  // two box blurs round the corners off
+  for (let n = 0; n < 2; n++) for (const [dx, dy] of [[1, 0], [0, 1]]) { const b = new Float32Array(w * h); for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { let s = 0; for (let k = -2; k <= 2; k++) s += a[(y + dy * k) * w + x + dx * k]; b[y * w + x] = s / 5; } a = b; }
+  const px = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { px[i * 4] = a[i] * 255; px[i * 4 + 3] = 255; }
+  const mask = new THREE.DataTexture(px, w, h); mask.magFilter = mask.minFilter = THREE.LinearFilter; mask.needsUpdate = true;
+  const near = new Set(); for (const i of z._lava) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = i % W + dx, y = ((i / W) | 0) + dy; if (x >= 0 && y >= 0 && x < W && y < H) near.add(y * W + x); }
+  const P = [], U = [], s = 0.22, y = 0.035; for (const i of near) { const x0 = (i % W) * T, z0 = ((i / W) | 0) * T, x1 = x0 + T, z1 = z0 + T; for (const [x, q] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) { P.push(x, y, q); U.push(x * s, q * s); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeBoundingSphere(); old.geometry.dispose(); old.geometry = g; old.userData.g3 = 1;
+  const m = old.material; m.transparent = true; m.depthWrite = false; m.addEventListener('dispose', () => mask.dispose());
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { lM: { value: mask }, lN: { value: GRND.tex() }, lS: { value: new THREE.Vector2(1 / (W * T), 1 / (H * T)) } });
+    sh.vertexShader = 'varying vec2 vLw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLw = position.xz;');
+    sh.fragmentShader = 'varying vec2 vLw; uniform sampler2D lM, lN; uniform vec2 lS;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float ln = texture2D(lN, vLw * 0.09).r - 0.5, lf = texture2D(lN, vLw * 0.31).r - 0.5, le = texture2D(lM, vLw * lS).r + ln * 0.34 + lf * 0.16;
+      float crust = smoothstep(0.62, 0.44, le + lf * 0.2); diffuseColor.rgb *= mix(0.72 + 0.5 * smoothstep(-0.3, 0.3, ln), 0.10, crust); diffuseColor.rgb += vec3(0.55, 0.13, 0.01) * smoothstep(0.10, 0.0, abs(le - 0.60)) * 0.8;
+      diffuseColor.a = smoothstep(0.30, 0.42, le); if (diffuseColor.a < 0.01) discard;`); };
+  m.customProgramCacheKey = () => 'g3lava'; m.needsUpdate = true;
+};
+buildZone = wrap(buildZone, function (orig, z) { orig(z); try { G3.lava(z); } catch (e) { console.warn('lava', e); } });
 window.__G3 = G3; window.__GRND = GRND;

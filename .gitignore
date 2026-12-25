@@ -4,3 +4,4 @@ src/j53_kenney_sfx_data.js
 node_modules/
 server/status.json
 src/package/
+src/artifact/

@@ -85,20 +85,22 @@ def figure(name,h,tris,act='Idle',yaw=0):
 def done(name,o,mat,uv=.5,smooth=50,tint=None,ao=.75,dirt=True):
     P[name]=dict(o=o,mat=mat,uv=uv,smooth=smooth,tint=tint,ao=ao,dirt=dirt); o.location=(len(P)*12,0,0)
 # ------------------------------------------------ trees
-def tree(seed,h,depth,seg):
+def tree(seed,h,depth,seg,far=False):
+    # far: the same skeleton with fewer rings and sides, for the hundreds of trees past the map edge
     r=random.Random(seed); parts=[]
     def grow(p,d,l,rad,lev):
         n=5 if lev==0 else 4; pts=[p]; q=Vector(p); D=Vector(d).normalized(); rr=[rad*(1.55 if lev==0 else 1)]
         for i in range(n):
             D=(D+Vector((r.uniform(-1,1),r.uniform(-1,1),r.uniform(-.35,.5)))*(.26 if lev==0 else .42)).normalized(); q=q+D*l/n; pts.append(q.copy()); rr.append(rad*(1-(i+1)/n*(.55 if lev<depth else .9)))
-        parts.append(tube(pts,rr,max(3,seg-lev*2+(lev==1)*0)))
+        if far: j=[0,2,n]; parts.append(tube([pts[x] for x in j],[rr[x] for x in j],4 if lev==0 else 3))
+        else: parts.append(tube(pts,rr,max(3,seg-lev*2)))
         if lev<depth:
             for k in range(5 if lev==0 else 2):
                 i=r.randint(2,n) if lev==0 else r.randint(1,n); a=r.uniform(0,math.tau); nd=(D*.55+Vector((math.cos(a),math.sin(a),r.uniform(.0,.7)))).normalized(); grow(pts[i],nd,l*r.uniform(.5,.8),rr[i]*.6,lev+1)
     grow((0,0,-.1),(0,0,1),h*.62,.17,0)
-    for k in range(4): a=k/4*math.tau+r.uniform(-.4,.4); parts.append(tube([(0,0,.45),(math.cos(a)*.3,math.sin(a)*.3,.12),(math.cos(a)*.75,math.sin(a)*.75,-.06)],[.13,.09,.02],4))
+    for k in range(0 if far else 4): a=k/4*math.tau+r.uniform(-.4,.4); parts.append(tube([(0,0,.45),(math.cos(a)*.3,math.sin(a)*.3,.12),(math.cos(a)*.75,math.sin(a)*.75,-.06)],[.13,.09,.02],4))
     return join(parts,'tree')
-for i,(s,h) in enumerate(((3,4.6),(11,5.2),(29,4.2))): done(f'tree{i}',tree(s,h,2,6),'wood',.8,70)
+for i,(s,h) in enumerate(((3,4.6),(11,5.2),(29,4.2))): done(f'tree{i}',tree(s,h,2,6),'wood',.8,70); done(f'treeF{i}',tree(s,h,2,6,True),'wood',.8,70)
 # ------------------------------------------------ rocks
 for i in range(3):
     bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=2,radius=1); o=new(bm,'r'); 
