@@ -1,0 +1,25 @@
+Monster models used by Hollowmarch (v131). All were converted to glTF, recoloured, simplified and in part rebuilt for this game.
+The adapted versions of CC BY-SA files in this folder are offered under the same CC BY-SA 3.0 licence:
+https://creativecommons.org/licenses/by-sa/3.0/  (CC BY 3.0: https://creativecommons.org/licenses/by/3.0/)
+
+From Flare (https://github.com/flareteam/flare-game, art_src), textures baked for this game:
+  skeleton, weak, archer, mage (skeleton warrior set)  Clint Bellanger            CC BY 3.0
+  knight (skeletal knight)                             VWolfdog, Clint Bellanger  CC BY 3.0
+  antlion                                              Clint Bellanger            CC BY 3.0
+  minotaur                                             Clint Bellanger            CC BY 3.0
+  werewolf  minotaur body by Clint Bellanger (CC BY 3.0) with the wolf head of Summoning Wars, so CC BY-SA 3.0
+
+From OpenDungeons (https://github.com/OpenDungeons/OpenDungeons, see its CREDITS file):
+  troll     Dm3d                                                         CC BY-SA 3.0
+  kreatur, orc   Skorpio                                                 CC BY-SA 3.0
+  lizard    Andrew Buck, Skorpio                                         CC BY-SA 3.0
+  cultist   Danimal, Dread Knight, Katarzyna Zalecka                     CC BY-SA 3.0
+  lava      piacenti, hwoarangmy, Gabriel Verdon, Katarzyna Zalecka      CC BY-SA 3.0
+  skull     piacenti, hwoarangmy                                         CC0 / CC BY-SA 3.0
+  goblin    xGhostx7 (model, CC0), Danimal (animation)                   CC0 / CC BY-SA 3.0
+  forest, rat   CDmir (quills on the rat added for this game)            CC0
+  lich      Summoning Wars team                                          CC BY-SA 3.0
+
+From Summoning Wars (http://sumwars.org, https://github.com/paroj/sumwars, art under CC BY-SA 3.0 or later, see its COPYING and AUTHORS):
+  zombie, bloat, imp, hound, louse, glass
+  Artists: Andreas Schönefeldt, Steffen Schönefeldt, Christian Wittmann, Francesco Miglietta, Adam Preisler, Simeon Dear
