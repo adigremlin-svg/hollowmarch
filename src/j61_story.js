@@ -75,8 +75,8 @@ const STORY = {
   },
   credits(replay) {
     const ro = this.ro(); let el = document.createElement('div'); el.id = 'story'; el.className = 'cred';
-    const L = ro ? ['Hollowmarch: Cenușa Coroanei Scufundate', '', 'Un joc făcut de Adrian, împreună cu Claude', '', 'Modele: KayKit (Kay Lousberg), Quaternius, Kenney', 'Iconițe: Flare (flareteam), game-icons', 'Sunete: Kenney, Flare, cynicmusic', '', 'Mulțumim că ai jucat.', '', 'Rifturile și dificultățile mai grele te așteaptă.']
-      : ['Hollowmarch: Ashes of the Sunken Crown', '', 'A game made by Adrian, together with Claude', '', 'Models: KayKit (Kay Lousberg), Quaternius, Kenney', 'Item art: Flare (flareteam), game-icons', 'Sound: Kenney, Flare, cynicmusic', '', 'Thank you for playing.', '', 'The rifts and the harder difficulties await.'];
+    const L = ro ? ['Hollowmarch: Cenușa Coroanei Scufundate', '', 'Un joc făcut de Adrian, împreună cu Claude', '', 'Modele: KayKit (Kay Lousberg), OpenDungeons, Summoning Wars, Flare, Kenney', 'Iconițe: Flare (flareteam), game-icons', 'Sunete: Kenney, Flare, cynicmusic', '', 'Mulțumim că ai jucat.', '', 'Rifturile și dificultățile mai grele te așteaptă.']
+      : ['Hollowmarch: Ashes of the Sunken Crown', '', 'A game made by Adrian, together with Claude', '', 'Models: KayKit (Kay Lousberg), OpenDungeons, Summoning Wars, Flare, Kenney', 'Item art: Flare (flareteam), game-icons', 'Sound: Kenney, Flare, cynicmusic', '', 'Thank you for playing.', '', 'The rifts and the harder difficulties await.'];
     el.innerHTML = `<div class="roll">${L.map(l => `<div>${esc(l) || '&nbsp;'}</div>`).join('')}</div><button class="btn cx">${ro ? 'Închide' : 'Close'}</button>`;
     document.body.appendChild(el); const wp = G.paused; G.paused = true; const done = () => { el.remove(); G.paused = wp; }; el.querySelector('.cx').onclick = done; setTimeout(() => { if (el.parentNode) done(); }, 26000);
   },
