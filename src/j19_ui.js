@@ -26,7 +26,7 @@ function panelArea(el) {
   const other = (right ? PANEL_L : PANEL_R).some(k => UI.open_[k]);
   const cs = getComputedStyle(el), top = stacked && right ? 8 : parseFloat(cs.top) || 8;
   let bottom = VH() - 8;
-  if (!touch) { const h = $('#hud'); if (h && !h.hidden) { const hr = vrect(h), x0 = right ? VW() - 360 : 0, x1 = right ? VW() : 360; if (hr.left < x1 && hr.right > x0) bottom = Math.min(bottom, hr.top + 30); } }
+  if (!touch) { const h = $('#hud'); if (h && !h.hidden) { const hr = vrect($('#hudart') || h), x0 = right ? VW() - 360 : 0, x1 = right ? VW() : 360; if (hr.left < x1 && hr.right > x0) bottom = Math.min(bottom, hr.top + 8); } }
   if (stacked) { const hh = touch ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hudh')) || 150) : 150; return { w: VW() - 16, h: other ? (VH() - hh) / 2 - 12 : VH() - hh - 20, top, stacked }; }
   return { w: other ? VW() / 2 - 18 : VW() - 24, h: bottom - top, top };
 }

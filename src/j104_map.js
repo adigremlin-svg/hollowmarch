@@ -67,11 +67,11 @@ UI.drawMap = function () {
   const RO = MAP2.ro(), right = cv.width - 20; let y = 80;
   c.fillStyle = 'rgba(230,220,198,.85)'; c.font = '600 15px Cinzel, serif'; c.textAlign = 'right'; c.fillText(ZONES[z.id].name + ' · ' + ZONES[z.id].sub, right, y); y += 22;
   const others = map2Others();
-  if (others.length) { c.font = '600 12px Cinzel, serif'; c.fillStyle = '#9fb6d8'; c.fillText(RO ? 'Online pe alte hărți:' : 'Online on other maps:', right, y); y += 17; c.font = '12px sans-serif';
+  if (others.length) { c.font = '600 12px Cinzel, serif'; c.fillStyle = '#9fb6d8'; c.fillText(RO ? 'Online pe alte hărți:' : 'Online on other maps:', right, y); y += 17; c.font = "14px 'Alegreya Sans', sans-serif";
     for (const [n, zn, lv] of others.slice(0, 8)) { c.fillStyle = '#c5d6ff'; c.fillText(`${n} (${lv}) · ${zn}`, right, y); y += 16; } if (others.length > 8) { c.fillText('+' + (others.length - 8), right, y); } }
   // legend, bottom left above the life globe
   const L = [['#ff4040', RO ? 'Tu' : 'You'], ['#38d8ff', RO ? 'Grup' : 'Party'], ['#7da6ff', RO ? 'Jucători online' : 'Online heroes'], ['#e04040', RO ? 'Monștri' : 'Monsters'], ['#5aa0ff', RO ? 'Campioni' : 'Champions'], ['#e8b440', RO ? 'Unici' : 'Uniques'], ['#ff2a2a', 'Boss']];
-  c.textAlign = 'left'; c.font = '12px sans-serif'; let lx = 18, ly = Math.max(110, cv.height - 150 - L.length * 16);
+  c.textAlign = 'left'; c.font = "14px 'Alegreya Sans', sans-serif"; let lx = 18, ly = Math.max(110, cv.height - 150 - L.length * 16);
   c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(lx - 8, ly - 14, 128, L.length * 16 + 8);
   for (const [col, t] of L) { c.fillStyle = col; c.beginPath(); c.arc(lx, ly - 4, 4, 0, TAU); c.fill(); c.fillStyle = 'rgba(235,225,205,.9)'; c.fillText(t, lx + 10, ly); ly += 16; }
 };
