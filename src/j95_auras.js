@@ -112,7 +112,7 @@ const BUFFBAR = {
       const sec = b.noTime ? '' : left >= 60 ? Math.ceil(left / 60) + 'm' : left >= 10 ? Math.ceil(left) + '' : left.toFixed(1); d.querySelector('span').textContent = sec; d.querySelector('em').textContent = b.hp ? b.hp : '';
       d.classList.toggle('low', !b.noTime && left < 3); d.dataset.name = b.name; });
     // sit below the difficulty badge and the rift bar
-    let top = 8; for (const id of ['diffBadge', 'riftbar']) { const e = document.getElementById(id); if (e && !e.hidden && getComputedStyle(e).display !== 'none') { const r = e.getBoundingClientRect(); if (r.height > 0 && r.left < 220 && r.bottom > 0) top = Math.max(top, r.bottom + 6); } }
+    let top = 8; for (const id of ['diffBadge', 'riftbar', 'ezobj', 'tut']) { const e = document.getElementById(id); if (e && !e.hidden && getComputedStyle(e).display !== 'none') { const r = e.getBoundingClientRect(); if (r.height > 0 && r.left < 220 && r.bottom > 0) top = Math.max(top, r.bottom + 6); } }
     el.style.top = top + 'px';
   },
 };

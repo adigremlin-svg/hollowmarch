@@ -35,9 +35,9 @@ startNew = function () {
   if (lobbyMode === 'lobby' && rosterList().length) { if (lobbySel) playHero(lobbySel); return; }
   AudioSys.init(); const name = ($('#hname').value || 'Wanderer').trim().slice(0, 16) || 'Wanderer'; G.seed = Math.floor(Math.random() * 1e9);
   const p = createPlayer(titleSel, name); p.hardcore = !!($('#hcChk') && $('#hcChk').checked); p.season = $('#seasonChk') && $('#seasonChk').checked ? currentSeason().id : null; p.riftKeys = 3; ensureStash(p);
-  const r = rosterGet(), first = !r.tutDone; p.tut = first ? 0 : -1; r.tutDone = true; rosterSet(r);
+  const r = rosterGet(), first = !r.tutDone; EZ.newHero(p); r.tutDone = true; rosterSet(r);
   G.charId = newCharId(); beginGame(p); saveGame();
-  if (first) setTimeout(() => toast('Speak with Elder Corvin by the fire. Press ? for controls.', '#c9a463'), 2800); else setTimeout(() => toast(`${p.name} arrives in Cinderwatch.`, '#c9a463'), 1200);
+  if (!first) setTimeout(() => toast(`${p.name} arrives in Cinderwatch.`, '#c9a463'), 1200);
 };
 function playHero(id) {
   const r = rosterGet(), s = r.chars[id]; if (!s) return; let d; try { d = JSON.parse(s); } catch (e) { return; }

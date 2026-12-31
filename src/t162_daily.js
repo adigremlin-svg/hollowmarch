@@ -9,7 +9,7 @@ let bad = 0; const ok = (c, m, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
   await ctx.route('**/*', async r => { const u = r.request().url();
     if (u.includes('three@0.160.0/')) return r.fulfill({ path: path.join(DIR, 'package', u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });
     if (u.startsWith('http://game.test/')) return r.fulfill({ path: path.join(DIR, 'index.html'), contentType: 'text/html' }); if (!/^(data|blob):/.test(u)) return r.abort(); return r.continue(); });
-  await ctx.addInitScript(l => localStorage.setItem('hollowmarch_lang', l), LG);
+  await ctx.addInitScript(l => { localStorage.setItem('hollowmarch_lang', l); localStorage.setItem('hollowmarch_allbtn', '1'); }, LG);
   await pg.goto('http://game.test/'); await pg.waitForSelector('#loading', { state: 'hidden', timeout: 120000 });
   await pg.click('.card[data-c="warden"]'); await pg.click('#bBegin'); await pg.waitForTimeout(1500);
   const shot = async n => { await pg.waitForTimeout(400); await pg.screenshot({ path: `${OUT}/v135_${n}_${LG}_${W}.jpg`, type: 'jpeg', quality: 88 }); };
