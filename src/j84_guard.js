@@ -51,7 +51,7 @@ document.addEventListener('dblclick', e => { if (!e.target.closest || !e.target.
 document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1 && !(e.target.closest && e.target.closest('.panel,#menu,.party-modal'))) e.preventDefault(); }, { passive: false });
 { const st = document.createElement('style'); st.textContent = `html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-#guardBar{position:fixed;left:50%;top:calc(46px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:200;display:flex;gap:10px;align-items:center;max-width:calc(100% - 24px);background:rgba(20,8,6,.95);border:1px solid #a0402a;border-radius:6px;padding:8px 12px;font:600 15px 'Alegreya Sans',sans-serif;color:#ffd8c0;box-shadow:0 6px 20px rgba(0,0,0,.7)}
+#guardBar{position:fixed;left:50%;top:calc(46px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:200;display:flex;gap:10px;align-items:center;max-width:calc(100% - 24px);background:rgba(20,8,6,.95);border:1px solid #a0402a;border-radius:6px;padding:8px 12px;font:600 15px 'Grenze',sans-serif;color:#ffd8c0;box-shadow:0 6px 20px rgba(0,0,0,.7)}
 #guardBar .btn{padding:6px 12px;white-space:nowrap}`; document.head.appendChild(st); }
 // 6. Internet drops: say so once, the game keeps going offline and the cloud save catches up later.
 addEventListener('offline', () => { try { if (G.player && !inTitle) toast(gtr('No internet. You keep playing; the cloud save will catch up.'), '#d2a24a'); } catch (e) { } });

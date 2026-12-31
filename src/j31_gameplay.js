@@ -12,9 +12,9 @@ function massacreBanner(n, xp, gold) {
   el.innerHTML = `<b>${n >= 30 ? 'Annihilation' : n >= 18 ? 'Slaughter' : 'Massacre'}!</b><span>${n} kills · +${xp.toLocaleString()} experience · +${gold} gold</span>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
-{ const st = document.createElement('style'); st.textContent = `#massacre{position:absolute;left:50%;top:22%;transform:translateX(-50%);pointer-events:none;text-align:center;z-index:30;opacity:0;font-family:Cinzel,serif}
+{ const st = document.createElement('style'); st.textContent = `#massacre{position:absolute;left:50%;top:22%;transform:translateX(-50%);pointer-events:none;text-align:center;z-index:30;opacity:0;font-family:Grenze,serif}
 #massacre b{display:block;font-size:clamp(26px,4vw,44px);color:#ffcf6a;text-shadow:0 0 18px rgba(255,120,20,.8),0 3px 0 #2a1608;letter-spacing:.06em}
-#massacre span{display:block;font:600 15px "Alegreya Sans",sans-serif;color:#f0e2c0;text-shadow:0 2px 4px #000}
+#massacre span{display:block;font:600 15px "Grenze",sans-serif;color:#f0e2c0;text-shadow:0 2px 4px #000}
 #massacre.show{animation:massacre 2.6s ease-out forwards}@keyframes massacre{0%{opacity:0;transform:translateX(-50%) scale(1.6)}10%{opacity:1;transform:translateX(-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-20px)}}`; document.head.appendChild(st); }
 simStep = wrap(simStep, function (orig, dt) {
   const r = orig(dt); const p = G.player; if (!p || p.dead) return r;

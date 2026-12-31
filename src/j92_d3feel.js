@@ -54,7 +54,7 @@ itemIconURL = wrap(itemIconURL, function (orig, it) {
   const L = it.elvl || 1, key = it.echo + L; if (ECHO_ICON[key]) return ECHO_ICON[key]; const c = ECHO[it.echo].col;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><defs><radialGradient id="eg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="#140806"/></radialGradient></defs>`
     + `<circle cx="20" cy="20" r="17" fill="none" stroke="${c}" stroke-opacity=".35" stroke-width="2"/><path d="M20 4 L33 14 L29 33 L11 33 L7 14Z" fill="url(#eg)" stroke="#ffd9a0" stroke-width="1.2"/><path d="M20 4 L20 33 M7 14 L33 14 M11 33 L20 14 L29 33" stroke="#fff" stroke-opacity=".3" stroke-width=".8" fill="none"/>`
-    + `<text x="37" y="38" text-anchor="end" font-family="Cinzel,serif" font-weight="700" font-size="12" fill="#fff" stroke="#000" stroke-width="2.4" paint-order="stroke">${L}</text></svg>`;
+    + `<text x="37" y="38" text-anchor="end" font-family="Grenze,serif" font-weight="700" font-size="12" fill="#fff" stroke="#000" stroke-width="2.4" paint-order="stroke">${L}</text></svg>`;
   return (ECHO_ICON[key] = svgURL(svg));
 });
 
@@ -176,5 +176,5 @@ window.__D3F = D3F; window.__ECHO = ECHO;
 D3F.dbg = { dm: (...a) => damageMonster(...a), dp: (...a) => damagePlayer(...a), km: (...a) => killMonster(...a), uo: o => useObject(o), fx: (...a) => UI.floatText(...a) };
 // v101: the game version, clearly at the top of the menu (under its title; the menu layout is rebuilt on first open)
 setInterval(() => { try { const m = document.getElementById('menu'); if (!m || m.hidden) return; const h = m.querySelector('.box h2'); if (!h) return; let d = document.getElementById('mVer');
-  if (!d) { d = document.createElement('span'); d.id = 'mVer'; d.style.cssText = 'display:block;font:600 14px Cinzel,serif;color:#e8d8b0;margin-top:2px;letter-spacing:.5px'; }
+  if (!d) { d = document.createElement('span'); d.id = 'mVer'; d.style.cssText = 'display:block;font:600 14px Grenze,serif;color:#e8d8b0;margin-top:2px;letter-spacing:.5px'; }
   if (d.parentNode !== h) h.appendChild(d); const t = (ro() ? 'Versiunea jocului: ' : 'Game version: ') + HM_VERSION; if (d.textContent !== t) d.textContent = t; } catch (e) { } }, 300);

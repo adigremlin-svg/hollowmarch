@@ -122,7 +122,7 @@ document.addEventListener('pointerdown', e => { const b = e.target && e.target.c
 { const st = document.createElement('style'); st.textContent = `#buffs{position:fixed!important;left:calc(8px + env(safe-area-inset-left,0px))!important;z-index:6;flex-wrap:wrap;max-width:min(60vw,420px);gap:6px!important;pointer-events:auto!important}
 .buff{width:38px!important;height:38px!important;border-radius:6px;border:1px solid #8a6a3a!important;box-shadow:0 0 6px rgba(0,0,0,.8);overflow:visible;background-size:cover!important;pointer-events:auto;cursor:pointer}
 .buff i{position:absolute;inset:0;border-radius:5px;pointer-events:none}
-.buff span{position:absolute!important;bottom:-14px!important;left:0!important;right:0!important;text-align:center;font:700 11px 'Alegreya Sans',sans-serif!important;color:#f3e6c8;text-shadow:0 0 3px #000,0 0 2px #000}
+.buff span{position:absolute!important;bottom:-14px!important;left:0!important;right:0!important;text-align:center;font:700 11px 'Grenze',sans-serif!important;color:#f3e6c8;text-shadow:0 0 3px #000,0 0 2px #000}
 .buff em{position:absolute;top:-6px;right:-6px;font:700 10px sans-serif;font-style:normal;color:#fff;background:#3a5a8a;border-radius:7px;padding:0 4px;line-height:14px}
 .buff em:empty{display:none}
 .buff.shield{border-color:#9ad8ff!important;box-shadow:0 0 8px rgba(120,200,255,.55)}

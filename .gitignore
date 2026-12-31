@@ -5,3 +5,4 @@ node_modules/
 server/status.json
 src/package/
 src/artifact/
+__pycache__/

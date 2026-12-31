@@ -90,7 +90,7 @@ killMonster = wrap(killMonster, function (orig, m, src) {
 UI.renderQuest = wrap(UI.renderQuest, function (orig) { orig.call(this); const el = $('#pQuest'), p = G.player; if (!el || !p) return; const QK = { act1: 'matriarch', act2: 'regent', act3: 'king', end: 'sovereign' }, seen = STORY.ORDER.filter(k => (p.story && p.story[k]) || (p.quests && p.quests[QK[k]] >= 2)); if (!seen.length) return; const ro = STORY.ro();
   const d = document.createElement('div'); d.className = 'storyrow'; d.innerHTML = `<b>${ro ? 'Povestea' : 'Story'}:</b> ` + seen.map(k => `<button class="btn" data-st="${k}">${STORY.TITLE[k][ro ? 1 : 0]}</button>`).join(''); el.appendChild(d);
   d.querySelectorAll('[data-st]').forEach(b => b.onclick = () => STORY.show(b.dataset.st, true)); });
-{ const st = document.createElement('style'); st.textContent = `#story{position:fixed;inset:0;z-index:80;background:rgba(4,3,2,.88);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font-family:Georgia,serif}
+{ const st = document.createElement('style'); st.textContent = `#story{position:fixed;inset:0;z-index:80;background:rgba(4,3,2,.88);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font-family:Grenze,Georgia,serif}
 #story .sbox{width:min(900px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px;align-items:center}
 #story .sh{color:#d8b46a;font-size:clamp(16px,3.2vw,24px);letter-spacing:.08em;text-transform:uppercase}
 #story canvas{width:100%;max-height:52vh;object-fit:cover;border:1px solid #5a4630;border-radius:4px;box-shadow:0 10px 40px #000}

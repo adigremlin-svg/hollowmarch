@@ -31,6 +31,6 @@ function renderGoogleBar() {
     const s = document.createElement('span'); s.textContent = GSIGN.auth ? 'Keep your hero on every device ' : ''; bar.appendChild(s); }
   bar.appendChild(b);
 }
-{ const st = document.createElement('style'); st.textContent = '#gbar{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:8px;align-items:center;font:13px Georgia,serif;color:#c8b088;z-index:5}#gbar .btn{padding:6px 12px;font-size:13px;background:#f4ead8;color:#2a1a08;border-radius:6px}'; document.head.appendChild(st); }
+{ const st = document.createElement('style'); st.textContent = '#gbar{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:8px;align-items:center;font:13px Grenze,Georgia,serif;color:#c8b088;z-index:5}#gbar .btn{padding:6px 12px;font-size:13px;background:#f4ead8;color:#2a1a08;border-radius:6px}'; document.head.appendChild(st); }
 boot = wrap(boot, async function (orig, data) { const r = await orig(data); googleInit(); return r; });
 showTitle = wrap(showTitle, function (orig, ...a) { const r = orig(...a); renderGoogleBar(); return r; });

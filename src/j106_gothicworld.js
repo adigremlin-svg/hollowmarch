@@ -5,13 +5,15 @@
 // 2. Ground: the tiling textures no longer repeat visibly (two rotated layers, broad stains, damp patches, relief).
 // 3. Colour: one filmic grade for every device (inside the tone mapping, no extra pass), moodier light per region.
 const G3 = { geo: {}, kind: {}, mats: {}, on: false };
-try { // positions int16, uv int16, normals int8, occlusion uint8, indices uint16; see pack() in props.py
-  const buf = b64buf(GOTHIC_DATA.props), ab = buf.buffer ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf, hl = new DataView(ab).getUint32(0, true), man = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, hl))), base = 4 + hl;
+G3.read = b64 => { // positions int16, uv int16, normals int8, occlusion uint8, indices uint16; see pack() in props.py
+  const buf = b64buf(b64), ab = buf.buffer ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf, hl = new DataView(ab).getUint32(0, true), man = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, hl))), base = 4 + hl;
   for (const [k, d] of Object.entries(man)) { let o = base + d.o; const n = d.n, P = new Int16Array(ab, o, n * 3); o += n * 6; const U = new Int16Array(ab, o, n * 2); o += n * 4; const N = new Int8Array(ab, o, n * 3); o += n * 3; const A = new Uint8Array(ab, o, n); o += n; o = base + d.o + Math.ceil((o - base - d.o) / 4) * 4;
     const p = new Float32Array(n * 3), u = new Float32Array(n * 2), c = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = P[i] / 32767 * d.s; for (let i = 0; i < n * 2; i++) u[i] = U[i] / 1024; for (let i = 0; i < n; i++) c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = Math.pow(A[i] / 255, 1.5) * 1.25;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(ab, o, d.i).slice(), 1));
     g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.g3 = k; G3.geo[k] = g; G3.kind[k] = d.m; }
-  G3.on = true;
+};
+try {
+  G3.read(GOTHIC_DATA.props); G3.on = true; if (GOTHIC_DATA.props2) G3.read(GOTHIC_DATA.props2);
 } catch (e) { console.warn('gothic props', e); }
 // stone, bark and iron per region
 G3.TONE = {

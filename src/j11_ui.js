@@ -293,7 +293,7 @@ const UI = {
     for (const m of z.monsters) if (m.boss && !m.dead) mark(m.x, m.z, '#ff3030', 8);
     for (const s of G.summons) if (!s.dead) mark(s.x, s.z, '#9be39d', 3);
     c.fillStyle = '#ff4040'; c.beginPath(); c.arc(p.x / T * S, p.z / T * S, 5, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); c.restore();
-    c.fillStyle = 'rgba(230,220,198,.85)'; c.font = '600 15px Cinzel, serif'; c.textAlign = 'right'; c.fillText(ZONES[z.id].name + ' · ' + ZONES[z.id].sub, cv.width - 20, 80);
+    c.fillStyle = 'rgba(230,220,198,.85)'; c.font = '600 15px Grenze, serif'; c.textAlign = 'right'; c.fillText(ZONES[z.id].name + ' · ' + ZONES[z.id].sub, cv.width - 20, 80);
   },
 };
 function S_ALL(p) { return p.S ? p.S.allSkills : 0; }

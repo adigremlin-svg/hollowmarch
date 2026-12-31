@@ -208,7 +208,7 @@ simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); try { if (!G.p
   PTY.tickT -= dt; if (PTY.tickT <= 0) { PTY.tickT = 0.2; ptyUpdateMods(); ptyWatchHymn(); for (const g of PTY.allies()) ptyReceive(g); const p = G.player; if (!p.dead && PTY.mods.near && PTY.mods.regen) p.life = Math.min(p.S.maxLife, p.life + p.S.maxLife * PTY.mods.regen / 100 * 0.2); ptySoulTick(); }
   ptyReviveTick(dt); ptySigTick(dt); ptySigVisual(); ptyAltarTick(); } catch (e) { if (!PTY.err) { PTY.err = 1; console.warn('party', e); } } return r; });
 { const st = document.createElement('style'); st.textContent = `
-#ptyRev{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;background:#000b;border:1px solid #4a7a4a;border-radius:6px;padding:6px 14px;color:#cfeccf;font:15px Georgia,serif;text-align:center;pointer-events:none;min-width:200px}
+#ptyRev{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;background:#000b;border:1px solid #4a7a4a;border-radius:6px;padding:6px 14px;color:#cfeccf;font:15px Grenze,Georgia,serif;text-align:center;pointer-events:none;min-width:200px}
 #ptyRev i{display:block;height:6px;background:#102010;margin-top:4px;border-radius:3px;overflow:hidden}#ptyRev b{display:block;height:100%;background:#9fe39f;width:0}
 #death.pty{inset:auto 0 0 0;background:linear-gradient(transparent,rgba(40,0,0,.8));padding:22px 16px 18px;gap:8px;pointer-events:none}#death.pty h2{font-size:22px;margin:0}#death.pty>div{font-size:14px;text-align:center;max-width:560px}#death.pty>div:not(.ptyD){display:none}#death.pty button{pointer-events:auto}
 #death .ptyD{color:#cfeccf}`; document.head.appendChild(st); }
