@@ -14,7 +14,7 @@ const path = require('path'); const DIR = __dirname;
   await pg.evaluate(() => { const p = __G.player; p.tut = -1; p.level = 45; __H.recalc(p); });
   for (const id of (process.env.Z || 'town,saltreach,stillhold,emberfall,lastlight').split(',')) {
     const at = JSON.parse(process.env.AT || 'null');
-    await pg.evaluate(async ([id, at]) => { __H.changeZone(id, 'start'); await (__TWN.loading || Promise.resolve()); __TWN.attach(__G.zone); __camDist(40); const z = __G.zone, p = __G.player, c = at || z.townC || [22, 22]; p.x = c[0] * 2 + 1; p.z = c[1] * 2 + 1; for (let t = 0; t < 6; t++) { p.life = p.maxLife; __H.step(0.12); } document.querySelectorAll('.toast,#toasts>*').forEach(e => e.remove()); }, [id, at]);
+    await pg.evaluate(async ([id, at]) => { __H.changeZone(id, 'start'); await __TH.ready; __TH.attach(__G.zone); __camDist(40); const z = __G.zone, p = __G.player, c = at || z.townC || [22, 22]; p.x = c[0] * 2 + 1; p.z = c[1] * 2 + 1; for (let t = 0; t < 6; t++) { p.life = p.maxLife; __H.step(0.12); } document.querySelectorAll('.toast,#toasts>*').forEach(e => e.remove()); }, [id, at]);
     await pg.waitForTimeout(400); await pg.screenshot({ path: '/tmp/tshots/far_' + id + '.png' });
     if (!process.env.NOMAP) { await pg.evaluate(() => { const z = __G.zone; z.explored.fill(1); __G.mapOn = true; __H.step(0.05); }); await pg.waitForTimeout(300); await pg.screenshot({ path: '/tmp/tshots/map_' + id + '.png' }); await pg.evaluate(() => { __G.mapOn = false; }); }
   }

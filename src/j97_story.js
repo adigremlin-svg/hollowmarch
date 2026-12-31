@@ -44,7 +44,6 @@ const REB = {
     later(3, () => { if (G.zone === z) toast(L2(`${ZONES[z.id].name} is rebuilding: ${w[0]}.`, `${ZONES[z.id].name} se reconstruiește: ${w[1]}.`), '#ffd27a'); }); },
 };
 generateZone = wrap(generateZone, function (orig, id) { const z = orig(id); try { if (REB.TOWNS[id]) REB.plan(z); } catch (e) { console.warn('rebuild', e); } return z; });
-try { HOUSES.attach = wrap(HOUSES.attach, function (orig, z) { const g = this.geos; if (g && g.building_well_red) for (const c of ['blue', 'green']) if (!g['building_well_' + c]) g['building_well_' + c] = g.building_well_red; return orig.call(this, z); }); } catch (e) { }
 const REB_LINES = {
   town: { smith: ['Folk bring me nails to mend now instead of arrowheads. Best sound I\'ve heard in years.', 'Oameni îmi aduc acum cuie de reparat în loc de vârfuri de săgeți. Cel mai frumos sunet din ultimii ani.'], healer: ['Fewer wounds, more headaches from too much ale. I\'ll take it.', 'Mai puține răni, mai multe dureri de cap de la prea multă bere. Le accept.'],
     elder: ['We dug a new well where the blight-pit was. The water runs clean. Your doing.', 'Am săpat o fântână nouă unde era groapa molimei. Apa curge curată. E meritul tău.'], guard: ['Merchants at the gate every morning now. I check their carts instead of their throats.', 'În fiecare dimineață vin negustori la poartă. Le verific căruțele, nu gâturile.'],

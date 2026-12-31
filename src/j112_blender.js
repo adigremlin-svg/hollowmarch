@@ -66,14 +66,15 @@ BL.plan = function (z) {
   S.decor = S.decor.filter(d => { const m = d.k === 'kkm' ? d.m : d.k;
     if (/^crate/.test(m)) { put('crates', d.x, d.z, d.rot || 0, /small|crate$/.test(m) ? 0.8 : 1); return false; } if (m === 'barrel') { put('barrels', d.x, d.z, d.rot || 0, 0.9); return false; }
     if (m === 'cart') { put('cart', d.x, d.z, d.rot || 0, 1); return false; } if (m === 'resource_lumber') { put('woodpile', d.x, d.z, d.rot || 0, 1.15); return false; }
-    if (/^building_well/.test(m)) { put('wellstone', d.x, d.z, d.rot || 0, 1.35); put('wellwood', d.x, d.z, d.rot || 0, 1.35); return false; } return true; });
+    if (/^rock_single/.test(m)) { put(pk(['rock0', 'rock1', 'rock2']), d.x, d.z, d.rot || 0, d.s * 0.17); return false; }
+    if (m === 'well') { put('wellstone', d.x, d.z, d.rot || 0, 1.35); put('wellwood', d.x, d.z, d.rot || 0, 1.35); return false; } return true; });
   for (const d of L) { if (/^grave[01]$/.test(d.k) && r() < 0.3) d.k = 'grave3'; else if (d.k === 'grave2' && r() < 0.5) { d.k = 'grave4'; d.tilt = 0; } else if (/^statue[01]$/.test(d.k) && r() < 0.5) { d.k = pk(['statue2', 'statue3']); d.s *= 0.95; } }
   if (z._nat) z._nat = z._nat.filter(d => { if (/^stump/.test(d.k)) { put('stump', d.x, d.z, d.rot, 0.8 + r() * 0.4); return false; } if (/^log/.test(d.k)) { if (d.k === 'log_large') put('stump', d.x, d.z, d.rot, 1); return false; }
     if (/^(rock|stone)_small/.test(d.k)) { put(pk(['rock0', 'rock1', 'rock2']), d.x, d.z, d.rot, 0.16 + r() * 0.16); return false; } return !/^(grass|plant|mushroom|flower)/.test(d.k); });
   const walk = (x, y) => x >= 0 && y >= 0 && x < W && y < H && isWalk(z, x, y), solid = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && !isWalk(z, x, y), O = this.OUT[z.id], edge = [], floor = [];
   if (O || this.GREEN[z.id]) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { if (isWalk(z, x, y)) { floor.push([x, y]); continue; } for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (walk(x + dx, y + dy) && walk(x + 2 * dx, y + 2 * dy)) { edge.push([x, y, dx, dy]); break; } }
   const obs = [...S.objects.map(o => [o.x, o.z, 2.4]), ...(z.npcs || []).map(o => [o.x, o.z, 2]), ...S.torches.map(o => [o.x, o.z, 1.2]), ...L.filter(d => !/^(rock|bones|candles|stump)/.test(d.k)).map(d => [d.x, d.z, 1.6]),
-    ...S.decor.filter(d => !['tree', 'rock', 'palisade', 'spikes'].includes(d.k)).map(d => [d.x, d.z, /building|castle|pier|lbridge/.test(d.k + (d.m || '')) ? 4.6 : /^wall/.test(d.m || '') ? 1.6 : 1.8])];
+    ...S.decor.filter(d => !['tree', 'rock', 'palisade', 'spikes'].includes(d.k) && !/palisade|spikes/.test(d.m || '')).map(d => [d.x, d.z, /pier|lbridge/.test(d.k) ? 4.6 : /_wall$/.test(d.m || '') ? 3.2 : TWN.dimOf(d.m) ? Math.max(1.8, Math.max(...TWN.dimOf(d.m)) * 0.62 * d.s) : 1.8])];
   const water = z._water || z._sea, gone = new Set();
   const free = (x, zz, R) => !obs.some(o => Math.hypot(o[0] - x, o[1] - zz) < o[2] + R), clear = (x, zz, R) => { for (const d of S.decor) if ((d.k === 'tree' || d.k === 'rock') && Math.hypot(d.x - x, d.z - zz) < R) gone.add(d); };
   if (O && G3.geo.chapel) {

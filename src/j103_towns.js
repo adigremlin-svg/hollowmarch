@@ -10,22 +10,22 @@
 //                         burned houses being rebuilt, tents, spiked barricades, falling ash.
 //   Act V   Lastlight    a snowy spit of land in a frozen sea: the lighthouse at the tip sweeps its beam, roofs
 //                         carry snow, boats are frozen into the ice, snow falls.
-// Buildings and props: KayKit Medieval Hexagon Pack (CC0, Kay Lousberg), j103_towns_data.js. Everything is
+// v138: buildings and props are modelled for Hollowmarch in Blender, a style of its own for every town (j113_towns3d.js
+// draws them; a_ Cinderwatch, b_ Saltreach, c_ Stillhold, d_ Emberfall, e_ Lastlight, p_ props). Everything is
 // deterministic from the world seed, so co-op partners and the online town see the same streets.
 const TWN = {
-  K: 3.4, PK: 4.5, REAL: null, geos: null, loading: null, pending: new Set(),
+  PK: 4.5, REAL: null,
   IDS: ['town', 'saltreach', 'stillhold', 'emberfall', 'lastlight'],
-  // model footprints in model units (width x depth) so collision is known before the models load
-  DIM: { blacksmith: [1.29, 1.25], barracks: [1.44, 1.57], archeryrange: [1.67, 1.55], lumbermill: [1.37, 1.19], windmill: [1.13, 0.82], market: [1.8, 1.32], watermill: [1.05, 1.24],
-    tower_A: [0.99, 1.15], tower_B: [1.2, 1.38], tower_base: [0.93, 1.11], well: [0.65, 0.75], home_A: [0.8, 0.86], home_B: [0.88, 1.1], church: [1.03, 1.16], tavern: [1.17, 1.33],
-    castle: [1.98, 2.26], tower_catapult: [0.93, 1.3], watchtower: [1.0, 1.0], destroyed: [1.54, 1.31], scaffolding: [1.9, 2.11], grain: [1.87, 2.09], stage_A: [1.05, 0.88], stage_B: [1.02, 1.13] },
   NN: { town: ['Bram Ironvein', 'Sister Oriel', 'Elder Corvin', 'Warden Hask', 'Warden Ilsa', 'Sergeant Maddoc'], saltreach: ['Tamsin Glassburn', 'Mother Ilke', 'Harbour-Reeve Odo', 'Ser Coll', 'Ser Wren', 'Captain Ysra Vane'],
     stillhold: ['Brother Anselm', 'Mother Verity', 'Abbot Ravel', 'Brother Kel', 'Sister Maud', 'Warden-Captain Oriane'] },
   EXIT: { town: ['wild', 'To the Gloamfens'], saltreach: ['barrens', 'To the Salt Barrens'], stillhold: ['weald', 'To the Petrified Weald'] },
-  // building colour tint per town (the KayKit atlas is muted by HOUSES.mute first)
-  TINT: { town: '#8c8278', saltreach: '#e6e2da', stillhold: '#8e9688', emberfall: '#a08878', lastlight: '#b4bcc8' },
-  dimOf(m) { const k = m.replace(/^building_/, '').replace(/_(red|blue|green|yellow)$/, ''); return this.DIM[k] || null; },
+  // footprint (width x depth, metres) and height of a model, known before the models themselves are unpacked
+  dimOf: m => (typeof GOTHIC_DATA !== 'undefined' && GOTHIC_DATA.towndim && GOTHIC_DATA.towndim[m]) || null,
+  // the old names of small props
+  PROP: { weaponrack: 'p_rack', target: 'p_target', bucket_arrows: 'p_arrows', wheelbarrow: 'p_barrow', sack: 'p_sacks', bucket_water: 'p_bucket', pallet: 'p_pallet', resource_stone: 'p_stones', flag: 'p_banner' },
   gen: {},
+  // steps around a plot, nearest first
+  ring(R) { const k = '_r' + R; if (this[k]) return this[k]; const L = []; for (let y = -R; y <= R; y += 0.5) for (let x = -R; x <= R; x += 0.5) if ((x || y) && Math.hypot(x, y) <= R) L.push([x, y]); return this[k] = L.sort((a, b) => Math.hypot(...a) - Math.hypot(...b) || a[1] - b[1] || a[0] - b[0]); },
 };
 // ---------------------------------------------------------------- generation helpers
 function twnCtx(z, id) {
@@ -40,21 +40,23 @@ function twnCtx(z, id) {
     for (let ty = cy - R; ty <= cy + R; ty++) for (let tx = cx - R; tx <= cx + R; tx++) { const dx = tw(tx) - x, dz = tw(ty) - y, lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < w / 2 + inf && Math.abs(lz) < d / 2 + inf) out.push([tx, ty]); }
     if (!out.length) out.push([cx, cy]); return out; };
   C.faceRot = (x, y, f) => f ? Math.atan2(f[0] - x, f[1] - y) : 0;
-  // a KayKit building at tile x, y, its door turned toward tile f; o.try: only where it fits
+  // a building at tile x, y, its door turned toward tile f; o.try: only where it fits
   C.bld = (m, x, y, f, o = {}) => {
-    const s = TWN.K * (o.s || 1), dm = TWN.dimOf(m) || [1, 1], X = tw(x), Y = tw(y), rot = o.rot ?? C.faceRot(x, y, f), tiles = C.foot(X, Y, dm[0] * s, dm[1] * s, rot, o.inf ?? 0.4);
-    if (o.try && !tiles.every(([a, b]) => C.walk(a, b) && !C.road[b * W + a] && !C.near(a, b, 0.8))) return false;
-    for (const [a, b] of tiles) block(z, a, b); S.decor.push({ k: 'kkm', m, x: X, z: Y, rot, s, sy: o.sy, tint: o.tint }); C.keepAt(x, y, Math.max(dm[0], dm[1]) * s / T / 2); return true; };
-  // a small KayKit prop (barrels, crates, tents...) at tile coords; blk blocks its tile
+    const s = o.s || 1, dm = TWN.dimOf(m) || [4, 4], X = tw(x), Y = tw(y), rot = o.rot ?? C.faceRot(x, y, f), tiles = C.foot(X, Y, dm[0] * s, dm[1] * s, rot, o.inf ?? 0.4);
+    if (o.try && !tiles.every(([a, b]) => C.walk(a, b) && !C.road[b * W + a] && !C.near(a, b, 0.8))) { // the nearest free plot within o.seek tiles
+      for (const [dx, dy] of TWN.ring(o.seek ?? 5)) if (C.bld(m, x + dx, y + dy, f, { ...o, seek: 0 })) return true; return false; }
+    for (const [a, b] of tiles) block(z, a, b); S.decor.push({ k: 'kkm', m, x: X, z: Y, rot, s }); C.keepAt(x, y, Math.max(dm[0], dm[1]) * s / T / 2); return true; };
+  // a small prop (barrels, crates, tents...) at tile coords; blk blocks its tile
   C.prop = (m, x, y, rot, sc = 1, blk = false, o = {}) => { if (blk && (!C.walk(Math.floor(x + 0.5), Math.floor(y + 0.5)) && !o.force)) return false;
-    S.decor.push({ k: 'kkm', m, x: tw(x), z: tw(y), rot: rot ?? C.r() * TAU, s: TWN.PK * sc, tint: o.tint, y: o.y, plain: o.plain }); if (blk) block(z, wt(tw(x)), wt(tw(y))); return true; };
+    const nm = TWN.PROP[m.replace(/_(red|blue|green|yellow)$/, '')]; S.decor.push({ k: 'kkm', m: nm || m, x: tw(x), z: tw(y), rot: rot ?? C.r() * TAU, s: nm ? 1 : TWN.PK * sc }); if (blk) block(z, wt(tw(x)), wt(tw(y))); return true; };
+  C.well = (x, y) => { for (const [a, b] of C.foot(tw(x), tw(y), 2.6, 2.6, 0, 0.3)) block(z, a, b); S.decor.push({ k: 'kkm', m: 'well', x: tw(x), z: tw(y), rot: 0, s: 1 }); C.keepAt(x, y, 1); };
   // one of the game's own props (campfire, torchpole, brazier, forge, anvil, cart, barrel, crate...)
   C.old = (k, x, y, rot = 0, extra = {}, blk = true) => { S.decor.push({ k, x: tw(x), z: tw(y), rot, ...extra }); if (blk) block(z, wt(tw(x)), wt(tw(y))); };
   C.pave = (x, y, R) => { for (let dy = -Math.ceil(R); dy <= Math.ceil(R); dy++) for (let dx = -Math.ceil(R); dx <= Math.ceil(R); dx++) if (dx * dx + dy * dy <= R * R + 0.5) { const X = Math.round(x) + dx, Y = Math.round(y) + dy; if (X >= 0 && Y >= 0 && X < W && Y < W) C.road[Y * W + X] = 1; } };
   C.path = (pts, R = 1) => { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = pts[i], [c, d] = pts[i + 1], n = Math.ceil(Math.hypot(c - a, d - b) * 2); for (let k = 0; k <= n; k++) C.pave(lerp(a, c, k / n), lerp(b, d, k / n), R); } };
-  // a run of KayKit wall pieces from tile a to tile b, stretched to fit exactly
-  C.wall = (x0, y0, x1, y1, o = {}) => { const ax = tw(x0), ay = tw(y0), bx = tw(x1), by = tw(y1), L = Math.hypot(bx - ax, by - ay), seg = 2.0 * TWN.K * (o.s || 1), n = Math.max(1, Math.round(L / seg)), rot = -Math.atan2(by - ay, bx - ax);
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; S.decor.push({ k: 'kkm', m: o.m || 'wall_straight', x: lerp(ax, bx, t), z: lerp(ay, by, t), rot, s: TWN.K * (o.s || 1), sx: L / n / 2.0, tint: o.tint }); }
+  // a run of wall pieces (6.8 m each) from tile a to tile b, stretched to fit exactly
+  C.wall = (x0, y0, x1, y1, o = {}) => { const ax = tw(x0), ay = tw(y0), bx = tw(x1), by = tw(y1), L = Math.hypot(bx - ax, by - ay), seg = 6.8, n = Math.max(1, Math.round(L / seg)), rot = -Math.atan2(by - ay, bx - ax);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; S.decor.push({ k: 'kkm', m: o.m, x: lerp(ax, bx, t), z: lerp(ay, by, t), rot, s: 1, sx: L / n / 6.8 }); }
     const st = Math.ceil(L / T * 2); for (let k = 0; k <= st; k++) block(z, wt(lerp(ax, bx, k / st)), wt(lerp(ay, by, k / st))); };
   return C;
 }
@@ -94,19 +96,20 @@ TWN.gen.town = function (z, orig) {
   for (const o of [...S.npcs, ...S.objects]) C.keepAt(wt(o.x), wt(o.z), 1.6); for (const e of Object.values(z.entries)) if (e) C.keepAt(wt(e[0]), wt(e[1]), 1.6); C.keepAt(31, 27, 1.6); C.keepAt(22, 22, 3.2);
   for (const d of S.decor) if (d.k !== 'palisade') C.keepAt(wt(d.x), wt(d.z), d.k === 'tent' ? 2.2 : 0.8);
   C.path([[43, 22], [30, 22], [22, 22]], 1.2); C.pave(22, 22, 3.6); C.path([[22, 22], [22, 31]], 1); C.path([[22, 28], [17, 32]], 0.8); C.path([[22, 22], [14, 19]], 0.9); C.path([[22, 22], [27, 14]], 0.8);
-  const tryB = (m, spots, o = {}) => { for (const [x, y] of spots) if (C.bld(m, x, y, [22, 22], { ...o, try: true })) return [x, y]; return null; };
-  const bar = tryB('building_barracks_red', [[33, 13], [34, 14], [32, 12], [35, 16]]);
+  const tryB = (m, spots, o = {}) => { for (const [x, y] of spots) if (C.bld(m, x, y, [22, 22], { ...o, try: true })) { const d = S.decor[S.decor.length - 1]; return [d.x / T - 0.5, d.z / T - 0.5]; } return null; };
+  const bar = tryB('a_barracks', [[33, 12.5], [32.5, 12], [33.5, 13.5], [32, 13], [34, 14.5], [31.5, 11.5]], { inf: 0.5, seek: 8 });
   if (bar) { C.prop('weaponrack', bar[0] - 3, bar[1] + 2.2, 0.6, 1.1, true); C.prop('weaponrack', bar[0] - 1.6, bar[1] + 3.2, 0.9, 1.1, true); C.prop('flag_red', bar[0] + 1.8, bar[1] + 2.2, -1, 1.6, true); }
-  const ar = tryB('building_archeryrange_red', [[27, 36], [28, 35], [26, 37], [30, 34]]);
+  const ar = tryB('a_range', [[26, 36], [27, 35.5], [25, 36.5], [28, 35]]);
   if (ar) { for (let i = 0; i < 3; i++) C.prop('target', ar[0] - 4.5 + i * 1.5, ar[1] - 3.5, Math.PI, 1.6, true); C.prop('bucket_arrows', ar[0] - 2.5, ar[1] - 1.8, 0, 1.4, true); }
-  const lm = tryB('building_lumbermill_red', [[8, 22], [9, 23], [8, 20], [9, 25]]);
+  const lm = tryB('a_lumber', [[8, 22], [8.5, 23], [8, 20.5], [9, 24.5]]);
   if (lm) { C.prop('resource_lumber', lm[0] + 2.5, lm[1] - 2.6, 0.3, 1.2, true); C.prop('resource_lumber', lm[0] + 3.2, lm[1] + 2.8, -0.5, 1.2, true); C.prop('wheelbarrow', lm[0] + 3.4, lm[1], 1.2, 1.2, true); }
-  tryB('building_blacksmith_red', [[10, 15], [9, 16], [11, 15]]);
+  tryB('a_smithy', [[10, 16], [9, 17], [11, 16], [10, 17.5]]);
   // a cluster of soldiers' tents along the north rim
-  let n = 0; for (const [x, y] of [[21, 8], [24, 6.5], [33, 19], [8, 30], [14, 35], [36, 26], [25, 10]]) { if (n >= 5) break; const X = Math.round(x), Y = Math.round(y); if (!C.walk(X, Y) || C.near(X, Y, 0.6) || C.road[Y * C.W + X]) continue; C.old('campTent', x, y, C.faceRot(x, y, [22, 22]) + Math.PI / 2, { color: ['#6a5a44', '#5a4a3a', '#7a6a50'][n % 3] }, true); n++; }
+  let n = 0; for (const [x, y] of [[21, 8], [24, 6.5], [33, 19], [8, 30], [14, 35], [36, 26], [25, 10]]) { if (n >= 5) break; if (C.bld('p_tent', x, y, [22, 22], { try: true, inf: 0.6, seek: 2 })) n++; }
   // fenland clutter: sacks, crates and a few flags on the gate
   for (const [x, y, m] of [[26, 16, 'sack'], [11.5, 24, 'crate_A_big'], [20, 13, 'crate_open'], [24, 32, 'sack'], [16, 25, 'bucket_water'], [29, 25, 'crate_B_small']]) { const X = Math.round(x), Y = Math.round(y); if (C.walk(X, Y) && !C.near(X, Y, 0.3) && !C.road[Y * C.W + X]) C.prop(m, x, y, null, 1.4, true); }
   C.prop('flag_red', 35.2, 19.2, Math.PI / 2, 2.2, false); C.prop('flag_red', 35.2, 24.8, Math.PI / 2, 2.2, false);
+  for (const d of S.decor) if (d.k === 'palisade') { d.k = 'kkm'; d.m = 'a_palisade'; d.s = 1; d.rot -= Math.PI / 2; } // side by side, not end on
   z.townC = [22, 22]; z.townRoad = C.road; twnReach(C);
 };
 // ---------------------------------------------------------------- Act II: Saltreach, a harbour of white stone
@@ -125,17 +128,17 @@ TWN.gen.saltreach = function (z) {
   const prom = []; for (let x = 5; x <= 39; x += 2) prom.push([x, cy(x) - 2.2]); C.path(prom, 1); C.path([[22, 15], [11, 13]], 0.8); C.path([[22, 15], [33, 13]], 0.8); C.path([[22, 18], [31, 21]], 0.7);
   for (const [px, end] of piers) C.path([[px + 0.5, cy(px) - 2], [px + 0.5, end]], 0.6);
   // the town wall, white, with two squat towers either side of the gate
-  const WT = '#f0ece4'; C.wall(2.6, 5, 19.6, 5, { tint: WT }); C.wall(24.4, 5, 41.4, 5, { tint: WT }); C.wall(2, 5.4, 2, cy(2) - 0.6, { tint: WT }); C.wall(41.6, 5.4, 41.6, cy(41) - 0.6, { tint: WT });
-  C.bld('building_tower_base_blue', 19.6, 4.6, [22, 12], { tint: WT }); C.bld('building_tower_base_blue', 24.4, 4.6, [22, 12], { tint: WT });
-  C.bld('building_tower_A_blue', 2.4, 5.2, [22, 15], { tint: WT }); C.bld('building_tower_A_blue', 41.4, 5.2, [22, 15], { tint: WT });
+  const WT = 'b_wall'; C.wall(2.6, 5, 19.6, 5, { m: WT }); C.wall(24.4, 5, 41.4, 5, { m: WT }); C.wall(2, 5.4, 2, cy(2) - 0.6, { m: WT }); C.wall(41.6, 5.4, 41.6, cy(41) - 0.6, { m: WT });
+  C.bld('b_gate', 19.4, 4.6, [22, 12]); C.bld('b_gate', 24.6, 4.6, [22, 12]);
+  C.bld('b_tower', 2.4, 5.2, [22, 15]); C.bld('b_tower', 41.4, 5.2, [22, 15]);
   // the square: two market stalls and the old well
-  C.bld('building_market_blue', 17.2, 11.6, [22, 15]); C.bld('building_market_blue', 26.8, 11.6, [22, 15]); C.bld('building_well_blue', 22, 14.2, [22, 22], { s: 0.9 });
+  C.bld('b_market', 17.2, 11.6, [22, 15]); C.bld('b_market', 26.8, 11.6, [22, 15]); C.well(22, 14.2);
   // houses of the harbour folk
-  C.bld('building_church_blue', 8, 9.5, [22, 15], { s: 1.15 }); C.bld('building_blacksmith_blue', 35.5, 9.5, [22, 15]); C.old('forge', 37.6, 13.4, -Math.PI / 2, { light: 1 }); C.old('anvil', 35.4, 13.6, 0.4);
-  C.bld('building_tavern_blue', 8.5, 19.5, [22, 18]); C.bld('building_home_A_blue', 13.6, 7.8, [22, 15]); C.bld('building_home_B_blue', 30.4, 7.8, [22, 15]);
-  C.bld('building_barracks_blue', 36, 20.4, [22, 20]); C.bld('building_home_B_blue', 15.4, 21.6, [22, 22], { try: true }); C.bld('building_home_A_blue', 28.8, 16.4, [22, 15], { try: true });
-  C.bld('building_watermill_blue', 4.6, cy(4.6) - 2.6, [22, 15], { try: true }); C.bld('building_windmill_blue', 5, 7.4, [22, 15], { try: true });
-  C.bld('building_tower_B_blue', 38.6, cy(38.6) - 2.8, [22, 22], { try: true });
+  C.bld('b_church', 7.6, 10, [22, 15]); C.bld('b_smithy', 35.5, 9.5, [22, 15]); C.old('forge', 37.6, 13.4, -Math.PI / 2, { light: 1 }); C.old('anvil', 35.4, 13.6, 0.4);
+  C.bld('b_tavern', 8.5, 19.5, [22, 18]); C.bld('b_home_a', 14, 8, [22, 15]); C.bld('b_home_b', 30, 8, [22, 15]);
+  C.bld('b_barracks', 36, 20.4, [22, 20]); C.bld('b_home_b', 15, 21.6, [22, 22], { try: true }); C.bld('b_home_a', 29.4, 16.4, [22, 15], { try: true });
+  C.bld('b_boathouse', 4.6, cy(4.6) - 2.6, [22, 15], { try: true }); C.bld('b_mill', 4.6, 7.4, [22, 15], { try: true });
+  C.bld('b_beacon', 38.6, cy(38.6) - 2.8, [22, 22], { try: true });
   // dock clutter: crates, barrels, sacks, salt heaps and drying nets
   const dock = [[11, 0, 'crate_A_big'], [11.6, 0.8, 'barrel'], [16.4, 0.2, 'sack'], [17, -0.4, 'crate_long_A'], [26.6, 0.4, 'barrel'], [27.2, -0.5, 'crate_open'], [32, 0, 'sack'], [33, -0.6, 'crate_A_big'], [8, -0.2, 'pallet'], [35.5, 0.2, 'barrel']];
   for (const [x, o, m] of dock) { const y = cy(x) - 3.4 + o, X = Math.round(x), Y = Math.round(y); if (C.walk(X, Y) && !C.near(X, Y, 0.2) && !C.road[Y * W + X]) C.prop(m, x, y, null, 1.5, true); }
@@ -159,20 +162,20 @@ TWN.gen.stillhold = function (z) {
   C.path([[1, 22], [15, 22]], 1.1); C.path([[15, 19], [29, 19], [29, 29], [15, 29], [15, 19]], 1.1); C.path([[22, 15], [22, 19]], 1.4); C.path([[22, 29], [22, 33]], 1.1); C.pave(22, 24, 1.6);
   C.path([[15, 22], [10, 26], [10, 33]], 0.7); C.path([[29, 22], [32, 22]], 0.8);
   // walls with corner towers; the gate is a gap in the west wall between two towers
-  const WT = '#9a9e94'; C.wall(x0 - 1, y0 - 1, x1 + 1, y0 - 1, { tint: WT }); C.wall(x0 - 1, y1 + 1, x1 + 1, y1 + 1, { tint: WT }); C.wall(x1 + 1, y0 - 1, x1 + 1, y1 + 1, { tint: WT });
-  C.wall(x0 - 1, y0 - 1, x0 - 1, 19.6, { tint: WT }); C.wall(x0 - 1, 24.4, x0 - 1, y1 + 1, { tint: WT });
-  for (const [x, y] of [[x0 - 1, y0 - 1], [x1 + 1, y0 - 1], [x0 - 1, y1 + 1], [x1 + 1, y1 + 1]]) C.bld('building_tower_A_green', x, y, [22, 22], { tint: WT });
-  C.bld('building_tower_base_green', x0 - 1, 19.4, [0, 22], { tint: WT }); C.bld('building_tower_base_green', x0 - 1, 24.6, [0, 22], { tint: WT });
+  const WT = 'c_wall'; C.wall(x0 - 1, y0 - 1, x1 + 1, y0 - 1, { m: WT }); C.wall(x0 - 1, y1 + 1, x1 + 1, y1 + 1, { m: WT }); C.wall(x1 + 1, y0 - 1, x1 + 1, y1 + 1, { m: WT });
+  C.wall(x0 - 1, y0 - 1, x0 - 1, 19.6, { m: WT }); C.wall(x0 - 1, 24.4, x0 - 1, y1 + 1, { m: WT });
+  for (const [x, y] of [[x0 - 1, y0 - 1], [x1 + 1, y0 - 1], [x0 - 1, y1 + 1], [x1 + 1, y1 + 1]]) C.bld('c_tower', x, y, [22, 22]);
+  C.bld('c_gate', x0 - 1, 19.4, [0, 22]); C.bld('c_gate', x0 - 1, 24.6, [0, 22]);
   // the abbey, the bell tower, the infirmary, the smithy and the warden's hall
-  C.bld('building_church_green', 22, 11, [22, 30], { s: 1.75 }); C.bld('building_tower_B_green', 31, 10, [22, 24], { s: 1.1 });
-  C.bld('building_tavern_green', 11.4, 11.4, [22, 24]); C.bld('building_blacksmith_green', 11, 27.2, [22, 27]); C.old('forge', 12.2, 30, Math.PI / 2, { light: 1 }); C.old('anvil', 13.8, 29.6, 0.4);
-  C.bld('building_barracks_green', 32.6, 22.6, [22, 22]);
+  C.bld('c_church', 22, 10.6, [22, 30]); C.bld('c_belltower', 31, 10, [31, 24]);
+  C.bld('c_tavern', 11.4, 11, [16, 20]); C.bld('c_smithy', 10.6, 27.2, [22, 27]); C.old('forge', 12.2, 30, Math.PI / 2, { light: 1 }); C.old('anvil', 13.8, 29.6, 0.4);
+  C.bld('c_barracks', 32.6, 22.4, [22, 22.4]);
   // monks' cells along the south wall
-  for (const x of [18, 26.5, 31.5]) C.bld('building_home_A_green', x, 34.4, [x, 24], { try: true });
-  C.bld('building_home_A_green', 17.2, 9.4, [22, 24], { try: true }); C.bld('building_home_A_green', 27, 9.2, [22, 24], { try: true });
+  for (const x of [18, 26.5, 31.5]) C.bld('c_home_a', x, 34.4, [x, 24], { try: true });
+  C.bld('c_home_a', 17.2, 9.4, [22, 24], { try: true }); C.bld('c_home_a', 27, 9.2, [22, 24], { try: true });
   // the garden in the cloister: a well among petrified trees, stone benches of headstones' cousins
-  C.bld('building_well_green', 22, 24, [22, 31], { s: 1.05 });
-  for (const [x, y] of [[18.4, 22], [25.6, 22.2], [18.2, 26.4], [25.8, 26.2]]) C.prop(r() < 0.5 ? 'tree_single_A' : 'tree_single_B', x, y, r() * TAU, 0.85, true, { tint: '#9a9a92', plain: 1 });
+  C.well(22, 24);
+  for (const [x, y] of [[18.4, 22], [25.6, 22.2], [18.2, 26.4], [25.8, 26.2]]) C.prop(r() < 0.5 ? 'tree_single_A' : 'tree_single_B', x, y, r() * TAU, 0.85, true);
   // the graveyard in the east yard
   for (let gy = 26; gy <= 33; gy += 1.6) for (let gx = 30.4; gx <= 34.4; gx += 1.6) { const X = Math.round(gx), Y = Math.round(gy); if (C.walk(X, Y) && !C.near(X, Y, 0.2) && !C.road[Y * W + X] && r() < 0.8) C.old('grave', gx + (r() - 0.5) * 0.3, gy, -Math.PI / 2 + (r() - 0.5) * 0.3, {}, true); }
   // candles of the cloister: braziers at its corners, torches by the gate and the abbey door
@@ -182,7 +185,7 @@ TWN.gen.stillhold = function (z) {
   for (const [x, y, m] of [[33.6, 13.4, 'sack'], [34, 15, 'crate_A_big'], [9.4, 33.6, 'resource_stone'], [12.6, 33.8, 'bucket_water'], [33.6, 17.4, 'barrel']]) { const X = Math.round(x), Y = Math.round(y); if (C.walk(X, Y) && !C.near(X, Y, 0.3) && !C.road[Y * W + X]) C.prop(m, x, y, null, 1.4, true); }
   // the stone forest beyond the walls
   for (let i = 0; i < 260; i++) { const x = r() * W, y = r() * W, X = Math.floor(x), Y = Math.floor(y); if (X >= x0 - 2 && X <= x1 + 2 && Y >= y0 - 2 && Y <= y1 + 2) continue; if (Y >= 19 && Y <= 25 && X < x0) continue; if (C.walk(X, Y)) continue;
-    S.decor.push(r() < 0.7 ? { k: 'kkm', m: pick2(r, ['tree_single_A', 'tree_single_B', 'trees_A_medium', 'trees_B_medium']), x: x * T, z: y * T, rot: r() * TAU, s: TWN.PK * (0.8 + r() * 0.5), tint: '#7e8078', plain: 1 } : { k: 'rock', x: x * T, z: y * T, rot: r() * TAU, s: 0.7 + r() * 0.8 }); }
+    S.decor.push(r() < 0.7 ? { k: 'kkm', m: pick2(r, ['tree_single_A', 'tree_single_B', 'trees_A_medium', 'trees_B_medium']), x: x * T, z: y * T, rot: r() * TAU, s: TWN.PK * (0.8 + r() * 0.5) } : { k: 'rock', x: x * T, z: y * T, rot: r() * TAU, s: 0.7 + r() * 0.8 }); }
   twnStd(C, 'stillhold', P); twnReach(C);
 };
 function pick2(r, a) { return a[Math.floor(r() * a.length) % a.length]; }
@@ -204,20 +207,20 @@ TWN.gen.emberfall = function (z) {
   // spiked barricades on the rim of the camp instead of a palisade
   const rim = []; for (let y = 1; y < 43; y++) for (let x = 1; x < 43; x++) { if (z.grid[y * W + x] !== 1) continue; let edge = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = (y + dy) * W + x + dx; if (z.grid[i] === 0 && !lava.has(i)) edge = true; }
     if (edge && !(x > 33 && y >= 20 && y <= 24)) rim.push([x, y]); }
-  for (const [x, y] of rim) { block(z, x, y); if ((x + y) % 2 === 0) S.decor.push({ k: 'spikes', x: tw(x), z: tw(y), rot: Math.atan2(x - c, y - c) + Math.PI / 2 }); }
+  for (const [x, y] of rim) { block(z, x, y); if ((x + y) % 2 === 0) S.decor.push({ k: 'kkm', m: 'd_spikes', s: 1, x: tw(x), z: tw(y), rot: Math.atan2(x - c, y - c) }); }
   // the Marshal's keep, the barracks, catapult towers and the forge across the river
-  C.bld('building_castle_yellow', 30.5, 9.5, [24, 22], { s: 0.82 }); C.bld('building_barracks_yellow', 35.6, 14.6, [24, 22], { try: true }) || C.bld('building_barracks_yellow', 34.6, 15.6, [24, 22], { try: true });
-  C.bld('building_tower_catapult_yellow', 34.6, 29, [24, 22], { try: true }); C.bld('building_tower_catapult_yellow', 21.6, 8.6, [24, 22], { try: true }); C.bld('building_tower_catapult_yellow', 27.4, 37.6, [24, 22], { try: true });
-  C.bld('building_blacksmith_yellow', 7.4, 18.4, [12, 22]); C.old('forge', 9.2, 22.4, Math.PI / 2, { light: 1 }); C.old('anvil', 9.6, 24.4, 0.6); C.bld('building_home_A_yellow', 7.4, 26.4, [12, 24], { try: true });
-  C.bld('building_church_yellow', 22, 35.6, [22, 28], { try: true }); C.bld('building_destroyed', 19, 15.4, [24, 22], { try: true }); C.bld('building_scaffolding', 31.6, 25.2, [24, 22], { try: true }) || C.bld('building_scaffolding', 30.6, 26.4, [24, 22], { try: true });
-  C.bld('building_destroyed', 9, 33.4, [12, 26], { try: true }); C.bld('building_tavern_yellow', 17.8, 26.6, [24, 22], { try: true });
+  C.bld('d_castle', 30.8, 9, [26, 20]); C.bld('d_barracks', 35.6, 14.6, [24, 22], { try: true }) || C.bld('d_barracks', 34.6, 15.6, [24, 22], { try: true });
+  C.bld('d_catapult', 34.6, 29, [24, 22], { try: true }); C.bld('d_catapult', 21.6, 8.6, [24, 22], { try: true }); C.bld('d_catapult', 27.4, 37.6, [24, 22], { try: true });
+  C.bld('d_smithy', 7.4, 18.4, [12, 22]); C.old('forge', 9.2, 22.4, Math.PI / 2, { light: 1 }); C.old('anvil', 9.6, 24.4, 0.6); C.bld('d_home_b', 7.4, 26.4, [12, 24], { try: true });
+  C.bld('d_church', 22, 35.6, [22, 28], { try: true }); C.bld('d_ruin', 19, 15.4, [24, 22], { try: true }); C.bld('d_scaffold', 31.6, 25.2, [24, 22], { try: true }) || C.bld('d_scaffold', 30.6, 26.4, [24, 22], { try: true });
+  C.bld('d_ruin', 9, 33.4, [12, 26], { try: true }); C.bld('d_tavern', 17.8, 26.6, [24, 22], { try: true });
   // soldiers' tents, weapon racks and training dummies
-  let nt = 0; for (const [x, y] of [[27.6, 18.4], [22.6, 13.8], [31.4, 19.2], [19.6, 21.4], [28.8, 27], [33.6, 33.8]]) { const X = Math.round(x), Y = Math.round(y); if (!C.walk(X, Y) || C.near(X, Y, 0.6) || C.road[Y * W + X]) continue; C.old('campTent', x, y, C.faceRot(x, y, [24, 22]), { color: ['#5a3a2e', '#6a4a3a', '#4a2a22'][nt % 3] }, true); C.keepAt(Math.round(x), Math.round(y), 1.2); nt++; }
+  let nt = 0; for (const [x, y] of [[27.6, 18.4], [22.6, 13.8], [31.4, 19.2], [19.6, 21.4], [28.8, 27], [33.6, 33.8]]) { if (C.bld(nt % 3 === 1 ? 'd_home_a' : 'p_tent', x, y, [24, 22], { try: true, inf: 0.1, seek: 2 })) nt++; }
   for (const [x, y, m] of [[33, 18, 'weaponrack'], [32.4, 17.4, 'weaponrack'], [22.6, 18, 'target'], [21.4, 18.4, 'target'], [26, 26.4, 'crate_A_big'], [26.8, 27.2, 'barrel'], [12.4, 17.6, 'resource_stone'], [8.8, 24.6, 'crate_open'], [35.8, 26.4, 'resource_lumber'], [23.6, 33.4, 'sack']]) { const X = Math.round(x), Y = Math.round(y); if (C.walk(X, Y) && !C.near(X, Y, 0.3) && !C.road[Y * W + X]) C.prop(m, x, y, C.faceRot(x, y, [24, 22]), 1.5, true); }
   C.old('campfire', 24, 22, 0, { light: 1 }); for (const [x, y] of [[29, 21], [29, 23], [20.5, 23], [24, 17.6], [16.6, 11], [16.6, 31]]) C.old('brazier', x, y, 0, { light: 1 });
   for (const [x, y] of [[35.6, 19.4], [35.6, 24.6], [28.4, 12.6]]) C.prop('flag_yellow', x, y, Math.PI / 2, 2.4, true);
   // black rocks along the lava banks
-  for (let y = 0; y < 44; y += 1) for (let x = 0; x < 44; x++) { const i = y * W + x; if (!lava.has(i) || r() > 0.16) continue; let bank = false; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const j = (y + dy) * W + x + dx; if (!lava.has(j)) bank = true; } if (bank) S.decor.push({ k: 'kkm', m: pick2(r, ['rock_single_C', 'rock_single_D', 'rock_single_E']), x: tw(x) + (r() - 0.5), z: tw(y) + (r() - 0.5), rot: r() * TAU, s: TWN.PK * (0.9 + r() * 0.8), tint: '#3a302c' }); }
+  for (let y = 0; y < 44; y += 1) for (let x = 0; x < 44; x++) { const i = y * W + x; if (!lava.has(i) || r() > 0.16) continue; let bank = false; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const j = (y + dy) * W + x + dx; if (!lava.has(j)) bank = true; } if (bank) S.decor.push({ k: 'kkm', m: pick2(r, ['rock_single_C', 'rock_single_D', 'rock_single_E']), x: tw(x) + (r() - 0.5), z: tw(y) + (r() - 0.5), rot: r() * TAU, s: TWN.PK * (0.9 + r() * 0.8) }); }
   twnStd(C, 'stillhold', P); twnReach(C);
 };
 // ---------------------------------------------------------------- Act V: Lastlight, a lighthouse on a spit of land in a frozen sea
@@ -233,13 +236,13 @@ TWN.gen.lastlight = function (z) {
   // the path up the spine of the spit to the lighthouse
   const sp = []; for (let y = 43; y >= 9; y -= 2) sp.push([22 + 2 * Math.sin(y * 0.3), y]); C.path(sp, 1); C.pave(22, 29, 2.6); C.pave(22, 7, 3);
   // the lighthouse
-  C.bld('building_tower_B_blue', 22, 5.6, [22, 30], { s: 1.45, inf: 0.2 }); S.decor.push({ k: 'lighthouse', x: tw(22), z: tw(5.6), rot: 0, h: 2.49 * TWN.K * 1.45 });
+  C.bld('e_lighthouse', 22, 5.6, [22, 30], { inf: 0.2 }); S.decor.push({ k: 'lighthouse', x: tw(22), z: tw(5.6), rot: 0, h: 14 });
   // houses with snow on their roofs, a windmill, a smithy, the watch hall
-  C.bld('building_tavern_blue', 15.6, 27, [22, 27], { try: true }) || C.bld('building_tavern_blue', 16, 28.4, [22, 28], { try: true });
-  C.bld('building_church_blue', 29.4, 34.6, [22, 32], { try: true }) || C.bld('building_church_blue', 29, 36, [22, 33], { try: true });
-  C.bld('building_blacksmith_blue', 25.8, 19.4, [21, 20], { try: true }); C.bld('building_windmill_blue', 17.4, 15.4, [22, 16], { try: true }) || C.bld('building_windmill_blue', 18, 17, [22, 17], { try: true });
-  C.bld('building_home_A_blue', 29.4, 27.6, [22, 27], { try: true }); C.bld('building_home_B_blue', 14.2, 33.6, [22, 33], { try: true }); C.bld('building_home_A_blue', 17.6, 21, [22, 21], { try: true });
-  C.bld('building_barracks_blue', 13, 38.6, [22, 37], { try: true }) || C.bld('building_barracks_blue', 13.6, 37.4, [22, 37], { try: true }); C.bld('building_tower_base_blue', 32, 39, [22, 37], { try: true });
+  C.bld('e_tavern', 15.6, 27, [22, 27], { try: true }) || C.bld('e_tavern', 16, 28.4, [22, 28], { try: true });
+  C.bld('e_church', 29.4, 34.6, [22, 32], { try: true }) || C.bld('e_church', 29, 36, [22, 33], { try: true });
+  C.bld('e_smithy', 26.2, 19.4, [21, 20], { try: true }); C.bld('e_mill', 17.4, 15.4, [22, 16], { try: true }) || C.bld('e_mill', 18, 17, [22, 17], { try: true });
+  C.bld('e_home_a', 29.4, 27.6, [22, 27], { try: true }); C.bld('e_home_b', 14.2, 33.6, [22, 33], { try: true }); C.bld('e_home_b', 17.6, 21, [22, 21], { try: true });
+  C.bld('e_barracks', 13, 38.6, [22, 37], { try: true }) || C.bld('e_barracks', 13.6, 37.4, [22, 37], { try: true }); C.bld('e_tower', 32, 39, [22, 37], { try: true });
   C.old('forge', 23.6, 21, 0, { light: 1 }); C.old('anvil', 25.6, 22.8, 0.5);
   // braziers up the path keep the cold back; firewood, fish racks, crates
   for (const [x, y] of [[19.4, 36], [24.8, 36], [19.6, 22.6], [24.6, 22.4], [20.4, 14], [24, 12], [19.4, 9], [25, 9]]) { const X = Math.round(x), Y = Math.round(y); if (C.walk(X, Y) && !C.near(X, Y, 0.2)) C.old('brazier', x, y, 0, { light: 1 }); }
@@ -249,7 +252,7 @@ TWN.gen.lastlight = function (z) {
   // boats frozen into the sea ice, ice ridges and snowy rocks around the shore
   for (const [x, y, rot, s] of [[9, 14, 0.9, 1.1], [35, 12, -0.6, 1], [6.5, 31, 1.7, 1.2], [38.5, 27, -1.4, 1], [33, 4, 0.3, 0.9], [11, 4.5, -0.4, 1]]) if (!land(x, y)) S.decor.push({ k: 'boat', x: tw(x), z: tw(y), rot, s, frozen: 1, color: '#5a5a62' });
   for (let i = 0; i < 160; i++) { const x = r() * 44, y = r() * 42, X = Math.floor(x), Y = Math.floor(y); if (land(x, y)) continue; let shore = false; for (const [dx, dy] of [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]]) if (land(x + dx, y + dy)) shore = true; if (!shore && r() > 0.1) continue;
-    const big = !shore && r() < 0.5; S.decor.push({ k: 'kkm', m: pick2(r, ['rock_single_C', 'rock_single_D', 'rock_single_E', 'rock_single_B']), x: x * T, z: y * T, rot: r() * TAU, s: big ? TWN.PK * (2.2 + r() * 1.6) : TWN.PK * (1 + r() * 1.2), sy: big ? 0.6 : 1, tint: '#e4ecf4' }); }
+    const big = !shore && r() < 0.5; S.decor.push({ k: 'kkm', m: pick2(r, ['rock_single_C', 'rock_single_D', 'rock_single_E', 'rock_single_B']), x: x * T, z: y * T, rot: r() * TAU, s: big ? TWN.PK * (2.2 + r() * 1.6) : TWN.PK * (1 + r() * 1.2), sy: big ? 0.6 : 1 }); }
   twnStd(C, 'saltreach', P); twnReach(C);
 };
 // ---------------------------------------------------------------- hooks into world generation
@@ -283,7 +286,6 @@ Object.assign(GTEX.Z, { town: ['mud', '#8e7e6a', 6], saltreach: ['salt', '#f4eee
 TWN.ROAD = { town: '#a89a88', saltreach: '#fbf8f2', stillhold: '#b4b6aa', emberfall: '#6e605a', lastlight: '#d8e0ea' };
 // ---------------------------------------------------------------- procedural props of the towns
 buildProp = wrap(buildProp, function (orig, kind, opt = {}) {
-  if (kind === 'campTent') return orig('tent', opt);
   if (!['kkm', 'pier', 'boat', 'saltpile', 'netrack', 'grave', 'spikes', 'lbridge', 'lighthouse'].includes(kind)) return orig(kind, opt);
   const g = new THREE.Group(); if (kind === 'kkm' || kind === 'lighthouse') return g;
   const wood = M('twWood', { tex: 'wood', color: '#7a5e44', occ: true }), dark = M('twWoodD', { tex: 'wood', color: '#4a3a2c', occ: true }), stone = M('twStone', { tex: 'rock', color: '#8a8680', occ: true, flat: true });
@@ -365,43 +367,7 @@ TWN.surface = function (z) {
     for (let i = 0; i < 7; i++) { const b = new THREE.Group(), L = new THREE.Mesh(wg, gm), R = new THREE.Mesh(wg, gm); R.scale.x = -1; b.add(L, R); grp.add(b); const cx = tw(8 + i * 4.5), cz = tw(30 + (i % 3) * 3), rad = 6 + (i % 4) * 2.5, sp = 0.25 + (i % 3) * 0.08, ph = i * 1.7, hy = 9 + (i % 3) * 1.6;
       L.onBeforeRender = () => { const t = (G.time || 0) * sp + ph, f = Math.sin((G.time || 0) * 7 + ph) * 0.5; b.position.set(cx + Math.cos(t) * rad, hy + Math.sin(t * 2) * 0.6, cz + Math.sin(t) * rad); b.rotation.y = -t; L.rotation.z = f; R.rotation.z = -f; b.updateMatrixWorld(true); }; } }
 };
-// ---------------------------------------------------------------- the KayKit models, instanced per model and tint
-TWN.load = function () {
-  if (this.loading || typeof TOWNS_GLB === 'undefined') return this.loading;
-  return this.loading = (async () => {
-    try {
-      await (HOUSES.load() || Promise.resolve());
-      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
-      const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); const g = await new Promise((res, rej) => L.parse(b64buf(TOWNS_GLB), '', res, rej)), geos = {};
-      for (const node of g.scene.children) { node.updateMatrixWorld(true); const parts = [];
-        node.traverse(o => { if (!o.isMesh) return; const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, gg = new THREE.BufferGeometry();
-          for (const [k, a] of Object.entries(src.attributes)) { if (!['position', 'normal', 'uv'].includes(k)) continue; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); gg.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); }
-          gg.applyMatrix4(o.matrixWorld); parts.push(gg); });
-        if (!parts.length) continue; const gm = parts.length === 1 ? parts[0] : DPROPS.merge(parts); gm.computeBoundingSphere(); geos[node.name] = gm; }
-      this.geos = geos; for (const z of this.pending) this.attach(z); this.pending.clear();
-    } catch (e) { console.warn('town models', e); }
-  })();
-};
-TWN.mat = function (zid, tint, plain) {
-  const k = zid + '|' + (tint || '') + (plain ? '|p' : ''); if (this.mats[k]) return this.mats[k];
-  const m = new THREE.MeshLambertMaterial({ map: plain ? null : HOUSES.map || null, color: new THREE.Color(tint || this.TINT[zid] || '#8c8278'), flatShading: !!plain }); addOcclusion(m);
-  if (zid === 'lastlight') { const prev = m.onBeforeCompile; m.onBeforeCompile = sh => { prev(sh); sh.vertexShader = 'varying float vSnow;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vSnow = objectNormal.y;');
-    sh.fragmentShader = 'varying float vSnow;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), smoothstep(0.45, 0.8, vSnow) * 0.85);'); }; m.customProgramCacheKey = () => 'twSnow'; }
-  return this.mats[k] = m;
-};
-TWN.mats = {};
-TWN.attach = function (z) {
-  if (!z.group || !z._tw || z._twOn) return; if (!this.geos) { this.pending.add(z); this.load(); return; }
-  const list = z.spec.decor.filter(d => d.k === 'kkm'); if (!list.length) return; z._twOn = true;
-  const hg = HOUSES.geos || {}, buckets = new Map();
-  for (const d of list) { const gg = this.geos[d.m] || hg[d.m]; if (!gg) continue; const k = d.m + '|' + (d.tint || '') + (d.plain ? 'p' : '') + '|' + (d.x < z.W ? 0 : 1) + (d.z < z.W ? 0 : 1); (buckets.get(k) || buckets.set(k, { gg, d, L: [] }).get(k)).L.push(d); }
-  const o = new THREE.Object3D();
-  for (const { gg, d: d0, L } of buckets.values()) { const im = new THREE.InstancedMesh(gg, this.mat(z._tw, d0.tint, d0.plain), L.length);
-    L.forEach((d, i) => { o.position.set(d.x, d.y || 0, d.z); o.rotation.set(0, d.rot || 0, 0); o.scale.set(d.sx ?? d.s, d.s * (d.sy || 1), d.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
-    im.computeBoundingSphere(); im.castShadow = d0.s >= this.K * 0.8; im.receiveShadow = true; im.userData.kkm = true; im.name = 'townModel'; z.group.add(im); }
-};
-buildZone = wrap(buildZone, function (orig, z) { orig(z); try { if (z && z._tw) { z._twOn = false; TWN.surface(z); TWN.attach(z); } } catch (e) { console.warn('town look', e); } });
-setTimeout(() => TWN.load(), 0);
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred126) { h.dataset.cred125 = 1; h.insertAdjacentHTML('beforeend', ' Town buildings and props of Saltreach, Stillhold, Emberfall and Lastlight: <b>KayKit Medieval Hexagon Pack</b> (CC0). More Flare soundtrack pieces in the towns (CC-BY-SA 3.0).'); } });
+// ---------------------------------------------------------------- the models themselves: TH in j113_towns3d.js
+buildZone = wrap(buildZone, function (orig, z) { orig(z); try { if (z && z._tw) TWN.surface(z); } catch (e) { console.warn('town look', e); } });
 window.__TWN = TWN;
 window.__camDist = d => { if (d) camDist = d; return camDist; };
