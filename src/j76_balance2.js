@@ -47,7 +47,7 @@ UI.update = wrap(UI.update, function (orig, ...a) {
       const h = `<b>T${R.tier}</b> ${st}<span class="rt">${tm}</span><div class="pb"><i style="width:${R.guardian || R.done ? 100 : k * 100}%"></i></div>`; if (rb._mini !== h || !rb.querySelector('.rt')) { rb._mini = h; rb.innerHTML = h; } rb.classList.add('mini'); } } catch (e) { }
   return r;
 });
-{ const st = document.createElement('style'); st.textContent = `#riftbar.mini{left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));transform:none;padding:3px 8px;font:600 12px 'Alegreya Sans',sans-serif;min-width:120px;max-width:180px;text-align:left;border-radius:4px}#riftbar.mini .rt{float:right;color:#fff;margin-left:8px}#riftbar.mini .pb{height:3px;margin-top:3px}`; document.head.appendChild(st); }
+{ const st = document.createElement('style'); st.textContent = `#riftbar.mini{left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));transform:none;padding:3px 8px;font:600 12px 'Grenze',sans-serif;min-width:120px;max-width:180px;text-align:left;border-radius:4px}#riftbar.mini .rt{float:right;color:#fff;margin-left:8px}#riftbar.mini .pb{height:3px;margin-top:3px}`; document.head.appendChild(st); }
 try { for (const [a, b] of [['Sealed', 'Sigilat'], ['Guardian!', 'Gardianul!']]) LANGX.map.set(a, b); } catch (e) { }
 // v81: minions no longer soak every foe. Ranged foes, casters, champions, uniques and bosses go for the hero, and so does
 // about a third of the rest ("hunters"), as long as the hero is within 12 units. A golem still taunts what is next to it.

@@ -55,7 +55,7 @@ itemIconURL = wrap(itemIconURL, function (orig, it) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><defs><radialGradient id="eg" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="#120606"/></radialGradient></defs>`
     + `<path d="M20 2 L35 12 L32 33 L20 39 L8 33 L5 12Z" fill="url(#eg)" stroke="#ffd9a0" stroke-width="1.1"/><path d="M20 2 L20 39 M5 12 L35 12" stroke="#fff" stroke-opacity=".18" stroke-width=".8"/>`
     + `<g transform="translate(9.5 10) scale(0.041)" fill="#fff" fill-opacity=".92">${GI2[ECHO_GLYPH[it.echo]]}</g>`
-    + `<text x="38" y="38" text-anchor="end" font-family="Cinzel,serif" font-weight="700" font-size="11" fill="#fff" stroke="#000" stroke-width="2.4" paint-order="stroke">${L}</text></svg>`;
+    + `<text x="38" y="38" text-anchor="end" font-family="Grenze,serif" font-weight="700" font-size="11" fill="#fff" stroke="#000" stroke-width="2.4" paint-order="stroke">${L}</text></svg>`;
   return (ECHO_ICON2[key] = svgURL(svg));
 });
 { const st = document.createElement('style'); st.textContent = `#ashbar{padding-left:26px!important;background-image:url("${giURL('burning-embers', '#ff8a3a')}")!important;background-repeat:no-repeat!important;background-size:18px 18px!important;background-position:5px center!important}

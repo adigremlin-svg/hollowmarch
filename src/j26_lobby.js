@@ -35,9 +35,9 @@ startNew = function () {
   if (lobbyMode === 'lobby' && rosterList().length) { if (lobbySel) playHero(lobbySel); return; }
   AudioSys.init(); const name = ($('#hname').value || 'Wanderer').trim().slice(0, 16) || 'Wanderer'; G.seed = Math.floor(Math.random() * 1e9);
   const p = createPlayer(titleSel, name); p.hardcore = !!($('#hcChk') && $('#hcChk').checked); p.season = $('#seasonChk') && $('#seasonChk').checked ? currentSeason().id : null; p.riftKeys = 3; ensureStash(p);
-  const r = rosterGet(), first = !r.tutDone; p.tut = first ? 0 : -1; r.tutDone = true; rosterSet(r);
+  const r = rosterGet(), first = !r.tutDone; EZ.newHero(p); r.tutDone = true; rosterSet(r);
   G.charId = newCharId(); beginGame(p); saveGame();
-  if (first) setTimeout(() => toast('Speak with Elder Corvin by the fire. Press ? for controls.', '#c9a463'), 2800); else setTimeout(() => toast(`${p.name} arrives in Cinderwatch.`, '#c9a463'), 1200);
+  if (!first) setTimeout(() => toast(`${p.name} arrives in Cinderwatch.`, '#c9a463'), 1200);
 };
 function playHero(id) {
   const r = rosterGet(), s = r.chars[id]; if (!s) return; let d; try { d = JSON.parse(s); } catch (e) { return; }
@@ -93,18 +93,18 @@ showTitle = wrap(showTitle, function (orig, ...a) { const r = orig(...a); $('#co
 body.lobby #cards,body.lobby .tform,body.lobby .hcl,body.lobby #cont,body.lobby #cdetail,body.lobby #bBackLobby{display:none!important}
 body.creating #lobby{display:none}
 #lobby{width:min(560px,94vw);margin:0 auto;background:rgba(12,9,6,.78);border:1px solid #6a5232;border-radius:10px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
-#lobby h2{margin:0 0 10px;font:700 20px Cinzel,Georgia,serif;color:var(--gold);text-align:center}
+#lobby h2{margin:0 0 10px;font:700 20px Grenze,Georgia,serif;color:var(--gold);text-align:center}
 .lrows{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,330px);overflow:auto}
 .lrow{display:flex;align-items:center;gap:12px;padding:8px 10px;border:1px solid #3e3020;border-radius:8px;background:rgba(30,22,14,.7);cursor:pointer}
 .lrow:hover{border-color:#8a6a40}.lrow.sel{border-color:var(--gold);background:rgba(70,50,24,.7);box-shadow:0 0 10px rgba(255,190,90,.25)}
 .lic{width:44px;height:44px;flex:0 0 44px;border-radius:6px;background:#000 center/cover}
-.ltx{display:flex;flex-direction:column;min-width:0}.ltx b{font:700 17px Georgia,serif;color:#f0dcb0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ltx span{font-size:13px;color:#bfae92}
+.ltx{display:flex;flex-direction:column;min-width:0}.ltx b{font:700 17px Grenze,Georgia,serif;color:#f0dcb0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ltx span{font-size:13px;color:#bfae92}
 .lacts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.lacts .btn{padding:10px 14px;font-size:15px}
 .lplay{flex:1 1 140px;background:linear-gradient(#8a6424,#4a3210)!important;color:#fff3d0!important;font-size:18px!important}
 .lnew{flex:1 1 160px}.ldel{flex:0 0 auto;color:#e09080!important}.ldel.arm{background:#6a1a10!important;color:#fff!important}
 #bBackLobby{display:block;margin:0 auto 8px;padding:6px 12px;font-size:13px}
 #cdetail{width:min(640px,94vw);margin:8px auto;background:rgba(12,9,6,.78);border:1px solid #6a5232;border-radius:10px;padding:10px 14px;text-align:left}
-#cdetail h3{margin:0;font:700 18px Cinzel,Georgia,serif;color:var(--gold)}#cdetail .crole{font-size:13px;color:#e0c890;margin:2px 0 4px}#cdetail p{margin:0 0 6px;font-size:14px;color:#d8c8a8}
+#cdetail h3{margin:0;font:700 18px Grenze,Georgia,serif;color:var(--gold)}#cdetail .crole{font-size:13px;color:#e0c890;margin:2px 0 4px}#cdetail p{margin:0 0 6px;font-size:14px;color:#d8c8a8}
 .csk{display:flex;gap:10px;flex-wrap:wrap}.csk span{display:flex;align-items:center;gap:6px;padding-left:34px;min-height:30px;background:no-repeat left center/28px 28px;font-size:13px;color:#cdb88e}.csk i{font-style:normal}
 #cdetail .cmore{font-size:12px;color:#9a8a70;margin-top:4px}
 body.creating #cards .card p,body.creating #cards .card .sk{display:none}

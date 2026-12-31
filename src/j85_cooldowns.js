@@ -25,7 +25,7 @@ CDV.tick = function () {
   document.querySelectorAll('#belt .bslot').forEach((b, i) => { const sl = p.belt[i]; CDV.paint(b, sl && sl.length && CDV.isLife(sl[0]) ? CDV.potLeft() : 0, CDV.POT); });
 };
 { let t = 0; simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); try { if ((t += dt) > 0.1) { t = 0; CDV.tick(); } } catch (e) { } return r; }); }
-{ const st = document.createElement('style'); st.textContent = `.cdw::after{content:attr(data-cd);position:absolute;inset:0;border-radius:inherit;display:flex;align-items:center;justify-content:center;font:700 15px Cinzel,serif;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;background:conic-gradient(rgba(0,0,0,.68) var(--cd),rgba(0,0,0,0) 0);pointer-events:none;z-index:2}
+{ const st = document.createElement('style'); st.textContent = `.cdw::after{content:attr(data-cd);position:absolute;inset:0;border-radius:inherit;display:flex;align-items:center;justify-content:center;font:700 15px Grenze,serif;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;background:conic-gradient(rgba(0,0,0,.68) var(--cd),rgba(0,0,0,0) 0);pointer-events:none;z-index:2}
 .tbtn.big.cdw::after{font-size:22px}.bslot.cdw::after{font-size:13px}`; document.head.appendChild(st); }
 try { for (const [a, b] of [['Healing draught ready in', 'Poțiunea de viață e gata în']]) LANGX.map.set(a, b); } catch (e) { }
 window.__CDV = CDV;

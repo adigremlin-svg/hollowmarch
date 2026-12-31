@@ -45,7 +45,7 @@ SKB.render = function () {
   const st = document.createElement('style'); st.textContent = `#skbar{left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));width:min(560px,calc(100% - 20px));max-height:calc(100% - 20px);z-index:60}
 #skbar .sbsets{display:flex;gap:6px;justify-content:center;margin-bottom:8px}#skbar .sbsets .btn{padding:4px 14px}
 #skbar .sbrow{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-#skbar .sbs,#skbar .sbk{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font:600 11px 'Alegreya Sans',sans-serif;color:#cbbfa8;text-align:center}
+#skbar .sbs,#skbar .sbk{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font:600 11px 'Grenze',sans-serif;color:#cbbfa8;text-align:center}
 #skbar .sbs i{width:50px;height:50px;border:2px solid #6b5535;border-radius:50%;background:#000 center/cover;display:block}
 #skbar .sbs.auto i{opacity:.55;border-style:dashed}#skbar .sbs.on i{border-color:#ffd27a;box-shadow:0 0 10px rgba(255,200,100,.6)}#skbar .sbs.on span{color:#ffd27a}
 #skbar .sbhint{text-align:center;font-size:12px;color:var(--dim);margin:8px 0 6px}

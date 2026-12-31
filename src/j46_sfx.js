@@ -49,7 +49,7 @@ function exitGame() {
   try { window.close(); } catch (e) { }
   setTimeout(() => { // still open: the browser refused (normal tab) or Android kept the window
     if (document.getElementById('exitScr')) return; const d = document.createElement('div'); d.id = 'exitScr';
-    d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#0b0907;color:#e8dcc0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:18px Georgia,serif;text-align:center;padding:20px';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#0b0907;color:#e8dcc0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:18px Grenze,Georgia,serif;text-align:center;padding:20px';
     d.innerHTML = `<div style="font-size:26px;color:#c9a463">${LANGX.tr('Game saved')}</div><div>${LANGX.tr('You can close the app now.')}</div><button class="btn" id="exitBack" style="min-height:52px;padding:0 26px;font-size:17px">${LANGX.tr('Back to the game')}</button>`;
     document.body.appendChild(d); $('#exitBack').onclick = () => { d.remove(); try { AudioSys.ctx && AudioSys.ctx.resume(); } catch (e) { } };
     try { if (navigator.app && navigator.app.exitApp) navigator.app.exitApp(); } catch (e) { }

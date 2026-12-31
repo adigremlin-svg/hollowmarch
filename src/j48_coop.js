@@ -196,7 +196,7 @@ function netGhostMake(id, name, cls, lvl, gr) {
   netGhostLabel(g); return g;
 }
 function netGhostLabel(g) { const pct = g.d ? 0 : Math.max(0, Math.min(1, g.lf / Math.max(1, g.lm))), key = g.name + g.lvl + Math.round(pct * 40) + g.d; if (key === g.lk) return; g.lk = key;
-  const c = g.cv.getContext('2d'); c.clearRect(0, 0, 256, 64); c.font = 'bold 22px Georgia, serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#000'; const t = `${g.name} · ${g.lvl}`; c.strokeText(t, 128, 24); c.fillStyle = '#9fe39f'; c.fillText(t, 128, 24);
+  const c = g.cv.getContext('2d'); c.clearRect(0, 0, 256, 64); c.font = 'bold 22px Grenze,Georgia,serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#000'; const t = `${g.name} · ${g.lvl}`; c.strokeText(t, 128, 24); c.fillStyle = '#9fe39f'; c.fillText(t, 128, 24);
   c.fillStyle = '#000a'; c.fillRect(48, 36, 160, 12); c.fillStyle = g.d ? '#555' : pct > 0.35 ? '#c0302a' : '#ff5a2a'; c.fillRect(50, 38, 156 * pct, 8); g.tex.needsUpdate = true; }
 function netGhostGear(g, gr) { g.gr = gr || ''; const [w, s] = g.gr.split('|'); try { refreshPlayerGear({ rig: g.rig, equip: { rh: w && BASES[w] ? { base: w } : null, lh: s && BASES[s] ? { base: s } : null } }); } catch (e) { } }
 function netGhostState(g, h) { g.tx = h.x; g.tz = h.z; g.trot = h.r; g.lf = h.lf; g.lm = h.lm; if (h.d && !g.d) { g.anim.dead = true; g.anim.deadT = 0; } if (!h.d && g.d) g.anim = newAnim(); g.d = h.d; g.as = h.a; g.ak = h.k; g.sy = h.sy; g.sp = h.sp; if (h.lv) g.lvl = h.lv; if (h.n) g.name = h.n; }
@@ -286,14 +286,14 @@ function netHud() {
 setInterval(() => { const h = $('#partyHud'); if (!h || !NET.on()) return; const list = NET.host() ? [...NET.peers.values()].map(P => P.g) : [...NET.ghosts.values()];
   for (const g of list) { if (!g) continue; const r = h.querySelector(`[data-i="${CSS.escape(g.id)}"] b`); if (r) { r.style.width = (g.d ? 0 : Math.max(0, Math.min(100, g.lf / Math.max(1, g.lm) * 100))) + '%'; } } }, 300);
 { const st = document.createElement('style'); st.textContent = `
-.party-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow:auto;background:linear-gradient(#1c150e,#0f0b07);border:1px solid #6a5434;border-radius:6px;box-shadow:0 10px 40px #000c;padding:14px 16px 16px;color:#e8dcc0;font:15px Georgia,serif}
+.party-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow:auto;background:linear-gradient(#1c150e,#0f0b07);border:1px solid #6a5434;border-radius:6px;box-shadow:0 10px 40px #000c;padding:14px 16px 16px;color:#e8dcc0;font:15px Grenze,Georgia,serif}
 .party-modal h2{margin:0 0 10px;text-align:center;color:#c9a463;font-size:20px}.party-modal .x{position:absolute;right:8px;top:6px}
 .party-modal .pcode-l{text-align:center;font-size:12px;color:#a8987a;text-transform:uppercase;letter-spacing:2px}.party-modal .pcode{text-align:center;font-size:40px;letter-spacing:10px;color:#ffd780;margin:2px 0 8px;font-family:monospace}
 .party-modal .pstat{font-size:14px;color:#cdbf9f;margin:6px 0 10px;text-align:center}.party-modal .phint{font-size:12px;color:#8f8268;margin-top:10px;text-align:center}
 .party-modal .pbtns{display:flex;gap:8px;justify-content:center;margin:8px 0}.party-modal .btn{min-height:46px;padding:0 18px;font-size:16px}
 .party-modal .pjoin{display:flex;gap:8px;justify-content:center;margin-top:6px}.party-modal .pjoin input{width:120px;font:24px monospace;letter-spacing:6px;text-align:center;text-transform:uppercase;background:#0a0806;color:#ffd780;border:1px solid #6a5434;border-radius:4px;padding:4px}
 .party-modal .plist{display:flex;flex-direction:column;gap:4px;margin:6px 0}.party-modal .prow{display:flex;justify-content:space-between;padding:6px 10px;background:#ffffff08;border:1px solid #3a2e1e;border-radius:4px}.party-modal .prow span{color:#a8987a;font-size:13px}
-#partyHud{position:fixed;left:10px;top:64px;z-index:40;display:flex;flex-direction:column;gap:4px;font:12px Georgia,serif;color:#e8dcc0;cursor:pointer}
+#partyHud{position:fixed;left:10px;top:64px;z-index:40;display:flex;flex-direction:column;gap:4px;font:12px Grenze,Georgia,serif;color:#e8dcc0;cursor:pointer}
 #partyHud .ph-t{color:#c9a463;font-size:11px;letter-spacing:1px;text-shadow:0 1px 2px #000}#partyHud .ph-r{background:#000a;border:1px solid #4a3a24;border-radius:3px;padding:3px 6px;min-width:110px}
 #partyHud .ph-r span{display:block;text-shadow:0 1px 2px #000}#partyHud i{display:block;height:5px;background:#300;margin-top:2px}#partyHud i b{display:block;height:100%;background:#c0302a}
 `; document.head.appendChild(st); }
