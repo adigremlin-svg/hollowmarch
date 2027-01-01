@@ -45,9 +45,11 @@ SIG.buttons = function () {
 // ---- the ring round the small map; the map keeps its size, the iron stands just outside it ----
 if (GOTHIC_DATA.f_ring) {
   const rg = document.createElement('div'); rg.id = 'mapring'; rg.hidden = true; MAP2.cv.after(rg); SIG.ring = rg; const K = 1.19;
-  map2Mini = wrap(map2Mini, function (orig) { orig(); const cv = MAP2.cv, P = MAP2.pl; if (cv.hidden || !P) { rg.hidden = true; return; } const s = Math.round(P.s * K), d = (s - P.s) / 2, k = P.l + '|' + P.t + '|' + s; if (rg.dataset.k !== k) { rg.dataset.k = k; rg.style.width = rg.style.height = s + 'px'; rg.style.left = P.l - d + 'px'; rg.style.top = P.t - d + 'px'; } rg.hidden = false; });
+  map2Mini = wrap(map2Mini, function (orig) { orig(); const cv = MAP2.cv, P = MAP2.pl; if (cv.hidden || !P) { rg.hidden = true; SIG.bar({ l: 9999, t: 0, s: 0 }, 0); return; } const s = Math.round(P.s * K), d = (s - P.s) / 2, k = P.l + '|' + P.t + '|' + s; if (rg.dataset.k !== k) { rg.dataset.k = k; rg.style.width = rg.style.height = s + 'px'; rg.style.left = P.l - d + 'px'; rg.style.top = P.t - d + 'px'; } rg.hidden = false; SIG.bar(P, d); });
+  // the big life bar of the creature in front of you gives way to the map when both want the middle of the top edge
+  SIG.bar = (P, d) => { const b = $('#monbar'), W = VW(), lim = P.l - d - 6, hit = P.t - d < 90 && P.l < W / 2 + 240 && P.l + P.s > W / 2 - 240, w = Math.min(360, lim - 206), k = hit && w > 150 ? w + '|' + lim : ''; if (SIG.bk === k) return; SIG.bk = k; b.style.width = k ? w + 'px' : ''; b.style.left = k ? lim - 28 - w / 2 + 'px' : ''; };
   map2Place = wrap(map2Place, function (orig) { const P = orig(); if (P.s < 90) return P; const q = Math.round(P.s * (K - 1) / 2); return { l: P.l + q - 2, t: P.t + q - 2, s: P.s - 2 * q + 4 }; });
-  setInterval(() => { if (!rg.hidden && (MAP2.cv.hidden || MAP2.mode !== 1)) rg.hidden = true; }, 200);
+  setInterval(() => { if (!rg.hidden && (MAP2.cv.hidden || MAP2.mode !== 1)) { rg.hidden = true; SIG.bar({ l: 9999, t: 0, s: 0 }, 0); } }, 200);
 }
 // ---- signs on the map: small pictures of the very things you will find there ----
 { const J = GOTHIC_DATA.mapmark || {}; for (const k in J) { const i = new Image(); i.onload = () => { SIG.M[k] = i; }; i.src = J[k]; } }

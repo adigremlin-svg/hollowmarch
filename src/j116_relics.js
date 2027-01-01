@@ -119,6 +119,11 @@ buildCage = wrap(buildCage, function (orig, m, t) { const r = orig(m, t); if (RL
 RL.banner = g => { if (RL.ok && g) { RL.strip(g); g.add(RL.mesh('x_banner', 'loot')); } };
 EXTRA_SKILLS.rallybanner = wrap(EXTRA_SKILLS.rallybanner, function (orig, ...a) { const r = orig(...a), f = G.fields.filter(q => q.banner && !q.remote).pop(); RL.banner(f && f.mesh); return r; });
 ptyBanner = wrap(ptyBanner, function (orig, ...a) { const f = orig(...a); RL.banner(f && f.mesh); return f; });
+// stone bridges over the lava of the forges: two-metre pieces fitted to the length and width of each crossing
+buildZone = wrap(buildZone, function (orig, z) { const r = orig(z); try { const old = RL.ok && z.group && z._bridges && z._bridges.length && z.group.children.find(c => c.name === 'a4bridge'); if (old) { const L = [], o = new THREE.Object3D();
+  for (const B of z._bridges) { const h = B.dir === 'h', x0 = B.x0 * T, x1 = (B.x1 + 1) * T, z0 = B.y0 * T, z1 = (B.y1 + 1) * T, len = (h ? x1 - x0 : z1 - z0) + 1.2, wd = h ? z1 - z0 : x1 - x0, n = Math.max(1, Math.round(len / 2)), l = len / n;
+    for (let i = 0; i < n; i++) { const d = -len / 2 + (i + 0.5) * l; o.position.set((x0 + x1) / 2 + (h ? d : 0), -0.07, (z0 + z1) / 2 + (h ? 0 : d)); o.rotation.set(0, h ? 0 : Math.PI / 2, 0); o.scale.set(l / 2, 1, wd / 6); o.updateMatrix(); L.push(o.matrix.clone()); } }
+  const im = new THREE.InstancedMesh(RL.get('x_bridge'), RL.mat(RL.stone(z.id)), L.length); L.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); im.receiveShadow = true; im.matrixAutoUpdate = false; im.name = 'bridges'; z.group.remove(old); z.group.add(im); } } catch (e) { console.warn('bridges', e); } return r; });
 // ---- 7. creatures outside the picture are not drawn (they used to be, up to 36 metres away, and twice because of their shadow) ----
 RL.cull = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere(), n: 0, out: 0 };
 RL.hide = function () { const C = this.cull, z = G.zone; if (!z || !z.monsters) return; camera.updateMatrixWorld(); C.f.setFromProjectionMatrix(C.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); C.n = C.out = 0;
