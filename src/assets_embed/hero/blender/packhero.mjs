@@ -1,0 +1,12 @@
+// raw figures and armour from Blender -> slim GLBs (quantized, meshopt), a coarse triangle set for the shadow map behind the full one
+// node packhero.mjs RAW OUT [keys]   (needs @gltf-transform, meshoptimizer, sharp: set GT to a folder that has them)
+import { createRequire } from 'module'; import fs from 'fs'; const req = createRequire((process.env.GT || '/tmp/gt') + '/x.js'), imp = n => import(req.resolve(n));
+const { NodeIO } = await imp('@gltf-transform/core'), { ALL_EXTENSIONS, EXTMeshoptCompression } = await imp('@gltf-transform/extensions'), { quantize, reorder, prune } = await imp('@gltf-transform/functions'), { MeshoptEncoder, MeshoptSimplifier } = await imp('meshoptimizer');
+const [inp, out, ...only] = process.argv.slice(2); await MeshoptEncoder.ready; await MeshoptSimplifier.ready; fs.mkdirSync(out, { recursive: true }); const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }); let sum = 0;
+for (const f of fs.readdirSync(inp).filter(f => f.endsWith('.glb'))) { const k = f.slice(0, -4); if (only.length && !only.includes(k)) continue; const d = await io.read(`${inp}/${f}`);
+  await d.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 12, quantizeWeight: 8 }));
+  const pr = d.getRoot().listMeshes()[0].listPrimitives()[0], ia = pr.getIndices(), I = new Uint32Array(ia.getArray()), pa = pr.getAttribute('POSITION'), P = new Float32Array(pa.getCount() * 3), e = []; for (let i = 0; i < pa.getCount(); i++) { pa.getElement(i, e); P.set(e, i * 3); }
+  const want = Math.round(Math.min(1100, I.length / 3 * 0.24)) * 3; let [S] = MeshoptSimplifier.simplify(I, P, 3, want, 0.08); if (S.length > want * 1.3 || S.length < want * 0.5) [S] = MeshoptSimplifier.simplifySloppy(I, P, 3, null, want, 1);
+  const J = new Uint16Array(I.length + S.length); J.set(I); J.set(S, I.length); ia.setArray(J); const sc = d.getRoot().listScenes()[0]; sc.setExtras({ ...sc.getExtras(), n: I.length });
+  d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); await io.write(`${out}/${f}`, d); const s = fs.statSync(`${out}/${f}`).size; sum += s; console.log(k, I.length / 3, S.length / 3, Math.round(s / 1024) + ' KB', Object.keys(sc.getExtras()).join()); }
+console.log('TOTAL KB', Math.round(sum / 1024));

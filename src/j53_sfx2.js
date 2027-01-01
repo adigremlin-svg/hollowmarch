@@ -33,5 +33,4 @@ AudioSys.decodeBuiltins = wrap(AudioSys.decodeBuiltins, async function (orig) {
   }
   this._ksfxDone = true;
 });
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred5) { h.dataset.cred5 = 1; h.insertAdjacentHTML('beforeend', ' Blows, footsteps, chests, coins and interface sounds: <b>Kenney</b> Impact, RPG, Foley and Interface sound packs (CC0, kenney.nl).'); } });
 window.__KSFX = KSFX;

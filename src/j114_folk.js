@@ -178,5 +178,4 @@ spawnPet = wrap(spawnPet, function (orig, ...a) {
   } catch (e) { console.warn('pet', e); }
   return r;
 });
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.credfolk) { h.dataset.credfolk = 1; h.insertAdjacentHTML('beforeend', ' Armour, clothes, weapons and shields of heroes and town folk: made for Hollowmarch in <b>Blender</b>.'); } });
 window.__FOLK = FOLK; window.__BASES = BASES; FOLK.refresh = p => refreshPlayerGear(p); FOLK.loot = it => lootMesh(it);

@@ -4,7 +4,7 @@ const path = require('path'); const DIR = __dirname;
 const ok = (c, m) => console.log((c ? 'PASS ' : 'FAIL ') + m);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const ctx = await b.newContext({ viewport: { width: +(process.env.W || 844), height: +(process.env.H || 390) }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const errs = [];
   await ctx.route('**/*', async r => { const u = r.request().url();
     if (u.includes('cdn.jsdelivr.net/npm/three@0.160.0/')) return r.fulfill({ path: path.join(DIR, 'package', u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });

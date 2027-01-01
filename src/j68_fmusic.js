@@ -48,6 +48,5 @@ AudioSys.tickMusic = wrap(AudioSys.tickMusic, function (orig, dt) {
 AudioSys.setMood = wrap(AudioSys.setMood, function (orig, m) { const r = orig.call(this, m); try { if (FMUS.ON && this.ctx) this.drones.forEach(d => d.g.gain.setTargetAtTime(0.03, this.ctx.currentTime, 2)); } catch (e) { } return r; });
 { const prev = assetMenuHTML; assetMenuHTML = function () { return prev() + `<label class="vol"><input type="checkbox" id="fmusChk"${FMUS.ON ? ' checked' : ''} style="flex:0">Recorded music</label>`; };
   document.addEventListener('change', e => { if (e.target && e.target.id === 'fmusChk') { FMUS.ON = e.target.checked; lsSet('hollowmarch_fmus', FMUS.ON ? '1' : '0'); } }); }
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred13) { h.dataset.cred13 = 1; h.insertAdjacentHTML('beforeend', ' Zone music: <b>Flare</b> soundtrack (flarerpg.org, CC-BY-SA 3.0).'); } });
 window.__FM = FMUS;
 try { if (typeof RO_EXACT !== 'undefined') RO_EXACT['Recorded music'] = 'Muzică înregistrată'; } catch (e) { }

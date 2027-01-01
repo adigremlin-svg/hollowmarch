@@ -31,10 +31,6 @@ const MM = {
       if (!KK.SU || typeof MM_DATA === 'undefined') throw new Error('no data');
       const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
       const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
-      // the KayKit hand slot in its bind pose (T-pose): weapons were placed for that frame and size
-      let kkSlot = null; const kt = KK.tpl.Knight;
-      if (kt) { const c = KK.SU.clone(kt.scene); c.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); }); c.updateMatrixWorld(true); const R = c.getObjectByName('handslotr'), Lh = c.getObjectByName('handslotl');
-        if (R && Lh) kkSlot = { qR: R.getWorldQuaternion(new THREE.Quaternion()), qL: Lh.getWorldQuaternion(new THREE.Quaternion()), s: (kt.scene.updateMatrixWorld(true), kt.scene.getObjectByName('handslotr').getWorldScale(new THREE.Vector3()).x / kt.h) }; }
       this.W = this.slotFrames();
       for (const [k, s] of Object.entries(MM_DATA)) {
         try {
@@ -54,7 +50,7 @@ const MM = {
             const hq = hand.getWorldQuaternion(new THREE.Quaternion());
             if (q) slot.quaternion.copy(hq.clone().invert().multiply(q));
             // weapons were sized for the big chibi hands of the KayKit heroes: 0.62 of that suits these proportions
-            sc.updateMatrixWorld(true); const want = (kkSlot ? kkSlot.s : 0.44) * h * 0.62, got = slot.getWorldScale(new THREE.Vector3()).x || 1; slot.scale.multiplyScalar(want / got);
+            sc.updateMatrixWorld(true); const want = 0.44 * h * 0.62, got = slot.getWorldScale(new THREE.Vector3()).x || 1; slot.scale.multiplyScalar(want / got);
           }
           sc.traverse(o => {
             if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; const m = o.material;
@@ -71,16 +67,7 @@ const MM = {
   },
   // the hand slot frames, in the T-pose: a blade points forward with its flat side up, a shield's face looks up
   // (the back of the hand), so with the arms lowered the blade still points ahead and the shield faces outwards
-  slotFrames() {
-    const axes = (o, wantCenter) => { const g = o.geometry; g.computeBoundingBox(); const bb = g.boundingBox, sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
-      const ax = ['x', 'y', 'z'].sort((a, b) => sz[b] - sz[a]); const v = k => { const u = new THREE.Vector3(); u[k] = Math.sign(c[k]) || 1; return u.applyQuaternion(o.quaternion).normalize(); }; return ax.map(v); };
-    const frame = (u1, u2, v1, v2) => { u2 = u2.clone().sub(u1.clone().multiplyScalar(u2.dot(u1))).normalize(); const u3 = u1.clone().cross(u2), v3 = v1.clone().cross(v2);
-      const U = new THREE.Matrix4().makeBasis(u1, u2, u3), V = new THREE.Matrix4().makeBasis(v1, v2, v3); return new THREE.Quaternion().setFromRotationMatrix(V.multiply(U.transpose())); };
-    const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1); const out = { r: null, l: null };
-    try { const sw = KK.lib['1H_Sword']; if (sw) { const [len, wid] = axes(sw); out.r = frame(len, wid, Z, X); } } catch (e) { }
-    try { const sh = KK.lib.Badge_Shield || KK.lib.Round_Shield; if (sh) { const [a, b, n] = axes(sh); out.l = frame(n, a, Y, X); } } catch (e) { }
-    return out;
-  },
+  slotFrames() { return { r: new THREE.Quaternion(0, Math.SQRT1_2, Math.SQRT1_2, 0), l: new THREE.Quaternion(0.5, 0.5, 0.5, -0.5) }; },
   // KK.MAP entries for the new models; heroes move their KayKit figure to a hero look
   install() {
     if (!this.on()) return;
@@ -154,6 +141,5 @@ KK.anim = wrap(KK.anim, function (orig, rig, st, dt) {
 buildModel = wrap(buildModel, function (orig, key) { const C = KK.MAP[key]; if (C && C.mm && (C.npc || C.merc) && KK.has(key)) { try { return KK.build(key, MODEL_PRESETS[key]); } catch (e) { console.warn('mm build', e); } } return orig(key); });
 // wait for the models before the title line-up is built
 boot = wrap(boot, async function (orig, data) { const t0 = performance.now(); while (!MM.ready && performance.now() - t0 < 9000) await new Promise(r => setTimeout(r, 50)); window.__MM = MM; return orig(data); });
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.credmm) { h.dataset.credmm = 1; h.insertAdjacentHTML('beforeend', ' Class models: made for Hollowmarch with <b>Meshy</b>.'); } });
 MM.T = THREE; window.__MM = MM;
 MM.load();

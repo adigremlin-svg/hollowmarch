@@ -19,28 +19,8 @@ const KK = {
   SHIELD: { buckler: 'Round_Shield', heater: 'Badge_Shield', tower: 'Rectangle_Shield', kite: 'Badge_Shield' },
   async load() {
     try {
-      const [{ GLTFLoader }, { MeshoptDecoder }, SU] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/utils/SkeletonUtils.js')]);
-      this.SU = SU; const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
-      const parse = s => new Promise((res, rej) => L.parse(b64buf(s), '', res, rej));
-      for (const k of ['anims', 'anims2']) { if (!KK_DATA[k]) continue; const g = await parse(KK_DATA[k]); for (const a of g.animations) this.clips[a.name] = a; }
-      if (!this.clips.Idle) throw new Error('no clips');
-      for (const [k, s] of Object.entries(KK_DATA)) {
-        if (k.startsWith('anims')) continue;
-        try {
-          const g = await parse(s), sc = g.scene;
-          sc.traverse(o => {
-            if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; const m = o.material; if (m && m.isMeshStandardMaterial) { m.roughness = Math.max(m.roughness, 0.7); m.metalness = Math.min(m.metalness, 0.15); }
-            if (!o.isSkinnedMesh && o.parent && /^handslot/.test(o.parent.name) && !this.lib[o.name]) this.lib[o.name] = o;
-          });
-          const mx = new THREE.AnimationMixer(sc), have = new Set(); sc.traverse(o => have.add(o.name)); const idle = this.clips.Idle; mx.clipAction(new THREE.AnimationClip('Idle', idle.duration, idle.tracks.filter(t => have.has(t.name.split('.')[0])))).play(); mx.update(0.3); sc.updateMatrixWorld(true);
-          const box = new THREE.Box3(); sc.traverse(o => { if (o.isSkinnedMesh) { o.computeBoundingBox(); box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
-          mx.stopAllAction(); mx.uncacheRoot(sc);
-          this.tpl[k] = { scene: sc, minY: box.min.y, h: box.max.y - box.min.y };
-        } catch (e) { console.warn('kk', k, e); }
-      }
-      // which way a blade points inside the hand slot, so procedural weapons can be mounted the same way
-      const sw = this.lib['1H_Sword']; if (sw) { sw.geometry.computeBoundingBox(); const bb = sw.geometry.boundingBox, sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()); const ax = sz.x > sz.y && sz.x > sz.z ? 'x' : sz.y > sz.z ? 'y' : 'z'; const v = new THREE.Vector3(); v[ax] = Math.sign(c[ax]) || 1; v.applyQuaternion(sw.quaternion).normalize(); this.axis.copy(v); }
-    } catch (e) { console.warn('KayKit models unavailable, keeping procedural figures', e); }
+      this.SU = await import('three/addons/utils/SkeletonUtils.js'); // v142: no KayKit figures, clips or weapons are left; this file only drives the rigs
+    } catch (e) { console.warn('rig tools unavailable', e); }
     this.ready = true;
   },
   has(key) { const C = this.MAP[key]; return !!(GLBM.on && this.SU && C && this.tpl[C.src]); },

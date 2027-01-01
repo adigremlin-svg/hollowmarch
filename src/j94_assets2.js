@@ -1,6 +1,6 @@
 // ---- v104: free assets for the v100-v103 features
 // KayKit Dungeon Remastered (CC0): gold chest for the Ember Coffer, decorated pillars around rift pylons, standing torches.
-// game-icons.net (CC BY 3.0): echo stone glyphs, pylon buff icons, nemesis crown-skull, ember and bestiary marks.
+// Flat outlines of our own: echo stone glyphs, pylon buff icons, nemesis crown-skull, ember and bestiary marks.
 const AS2 = { tpl: null, loading: null, t: 0, tex: {} };
 const giSVG = (k, col, bg) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${bg || ''}<g fill="${col}">${GI2[k] || ''}</g></svg>`;
 let giURL = (k, col, bg) => svgURL(giSVG(k, col, bg));
@@ -10,7 +10,7 @@ AS2.load = () => AS2.loading || (AS2.loading = (async () => {
       const bb = new THREE.Box3().setFromObject(g.scene), sz = new THREE.Vector3(); bb.getSize(sz); g.scene.userData.h = sz.y || 1; g.scene.userData.w = Math.max(sz.x, sz.z) || 1; tpl[k] = g.scene; }
     AS2.tpl = tpl; } catch (e) { console.warn('assets2', e); } })());
 AS2.clone = (k, h) => { const t = AS2.tpl && AS2.tpl[k]; if (!t) return null; const c = t.clone(true); if (h) c.scale.setScalar(h / t.userData.h); return c; };
-// sprite texture from a game-icons glyph
+// sprite texture from a flat outline
 AS2.spriteTex = (k, col) => { const key = k + col; if (AS2.tex[key]) return AS2.tex[key]; const cv = document.createElement('canvas'); cv.width = cv.height = 128; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   const img = new Image(); img.onload = () => { const c = cv.getContext('2d'); c.shadowColor = '#000'; c.shadowBlur = 10; c.drawImage(img, 8, 8, 112, 112); t.needsUpdate = true; }; img.src = giURL(k, col); return (AS2.tex[key] = t); };
 

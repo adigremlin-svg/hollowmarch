@@ -1,4 +1,4 @@
-// v16: painted skill icons built from game-icons.net glyphs (CC BY 3.0)
+// v16: painted skill icons; the outlines are our own since v142 (glyphs.py)
 const SKILL_HUE = (() => {
   const h = {}; const set = (c, ids) => ids.split(' ').forEach(i => h[i] = c);
   set('#ffa040', 'cinder pyrelore emberrain'); set('#a8e2ff', 'rime winterheart glacial'); set('#fff27a', 'arclattice');

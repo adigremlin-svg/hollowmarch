@@ -128,6 +128,5 @@ spawnMonster = wrap(spawnMonster, function (orig, z, kind, x, y, lvl, o = {}) {
   return m;
 });
 boot = wrap(boot, async function (orig, data) { const t0 = performance.now(); while (!FOE.ready && performance.now() - t0 < 9000) await new Promise(r => setTimeout(r, 50)); return orig(data); });
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.credfoe) { h.dataset.credfoe = 1; h.insertAdjacentHTML('beforeend', L2(' Monsters and bosses: sculpted for Hollowmarch in <b>Blender</b>.', ' Monștri și boși: sculptați pentru Hollowmarch în <b>Blender</b>.')); } });
 window.__FOE = FOE;
 FOE.load();

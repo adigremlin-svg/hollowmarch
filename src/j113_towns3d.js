@@ -79,5 +79,4 @@ TH.attach = function (z) {
 };
 buildZone = wrap(buildZone, function (orig, z) { orig(z); try { if (z && z._tw) { z._thOn = false; TH.attach(z); } } catch (e) { console.warn('town houses', e); } });
 setTimeout(() => TH.load(), 0);
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred138) { h.dataset.cred138 = 1; h.insertAdjacentHTML('beforeend', ' More Flare soundtrack pieces in the towns (CC-BY-SA 3.0).'); } });
 window.__TH = TH;

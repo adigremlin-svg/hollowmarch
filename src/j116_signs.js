@@ -1,7 +1,7 @@
 // ===================== v141: every small picture of the interface, carved and rendered in Blender =====================
 // Skill pictures, shrine and buff signs, the daily gifts, the slot shapes in the bag, the buttons of the top bar, the
 // frames over the monsters, the ring round the small map, the signs on the map and the light of every spell.
-// The outlines of most signs are still the game-icons.net glyphs (CC BY 3.0, credited in Help); the relief is ours.
+// Outlines and relief are both ours since v142 (assets_embed/gothic/blender/glyphs.py).
 const SIG = {
   R: GOTHIC_DATA.relief || {}, M: {}, tints: {},
   has(k) { return !!this.R[k]; },
