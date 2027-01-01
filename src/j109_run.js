@@ -48,4 +48,3 @@ const RUN103 = {
 };
 MM.install = wrap(MM.install, function (orig, ...a) { try { RUN103.install(); } catch (e) { console.warn('run103', e); } return orig.apply(this, a); });
 window.__RUN103 = RUN103;
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.credrun) { h.dataset.credrun = 1; h.insertAdjacentHTML('beforeend', ' Hero run cycle: <b>Mixamo</b> (Adobe), retargeted.'); } });

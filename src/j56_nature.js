@@ -68,5 +68,4 @@ const NATURE = {
 generateZone = wrap(generateZone, function (orig, id) { const z = orig(id); try { NATURE.plan(z); } catch (e) { console.warn('nature plan', e); } return z; });
 buildZone = wrap(buildZone, function (orig, z) { orig(z); try { NATURE.attach(z); } catch (e) { console.warn('nature', e); } });
 setTimeout(() => NATURE.load(), 1800);
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred8) { h.dataset.cred8 = 1; h.insertAdjacentHTML('beforeend', ' Grass, stumps, standing stones and statues in the wilds: <b>Kenney</b> Nature Kit (CC0).'); } });
 window.__NATURE = NATURE;

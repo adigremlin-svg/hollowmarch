@@ -85,7 +85,7 @@ const A4G = {
         const L = h ? (x1 - x0) + 1.2 : (z1 - z0) + 1.2, Wd = h ? (z1 - z0) : (x1 - x0);
         m4.compose(v.set(cx, 0.05, cz), q, s.set(h ? L : Wd, 0.14, h ? Wd : L)); im.setMatrixAt(k++, m4);
         for (const sd of [-1, 1]) { m4.compose(v.set(h ? cx : cx + sd * (Wd / 2 - 0.12), 0.32, h ? cz + sd * (Wd / 2 - 0.12) : cz), q, s.set(h ? L : 0.22, 0.5, h ? 0.22 : L)); im.setMatrixAt(k++, m4); } }
-      im.count = k; im.receiveShadow = true; im.castShadow = false; z.group.add(im); }
+      im.count = k; im.receiveShadow = true; im.castShadow = false; im.name = 'a4bridge'; z.group.add(im); }
     if (z._cracks && z._cracks.length) { const pg = geo('a4crack', () => new THREE.PlaneGeometry(1, 0.16).rotateX(-Math.PI / 2)), n = z._cracks.length * 4, im = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ color: 0xff6a18, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(); let k = 0;
       for (const c of z._cracks) { let x = c.x, y = c.z, a = c.rot; for (let j = 0; j < 4; j++) { const L = 0.6 + ((j * 7 + c.rot * 10) % 1) * 0.7; const mx = x + Math.cos(a) * L / 2, my = y + Math.sin(a) * L / 2; e.set(0, -a, 0); q.setFromEuler(e); m4.compose(v.set(mx, 0.045, my), q, s.set(L, 1, 1 + (j === 0 ? 0.6 : 0))); im.setMatrixAt(k++, m4); x += Math.cos(a) * L; y += Math.sin(a) * L; a += (j % 2 ? 0.9 : -0.8); } }
       im.count = k; z.group.add(im); z._crackMesh = im; }

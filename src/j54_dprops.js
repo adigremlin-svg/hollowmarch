@@ -98,5 +98,4 @@ buildZone = wrap(buildZone, function (orig, z) {
   try { DPROPS.attach(z); } catch (e) { console.warn('dprops', e); }
 });
 setTimeout(() => DPROPS.load(), 1500);
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred6) { h.dataset.cred6 = 1; h.insertAdjacentHTML('beforeend', ' Dungeon furnishings: <b>KayKit Dungeon Remastered</b> by Kay Lousberg (CC0, kaylousberg.com).'); } });
 window.__DPROPS = DPROPS;

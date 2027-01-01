@@ -63,5 +63,4 @@ killMonster = wrap(killMonster, function (orig, m, ...a) {
 evKinds = wrap(evKinds, function (orig) { const k = orig(), id = G.zone && G.zone.id; const L = WARBAND.ZONE[id]; return L ? k.concat(L) : k; });
 try { if (RIFT_THEMES) for (const t of Object.values(RIFT_THEMES)) { if (!t.kinds) continue; if (t.kinds.includes('briarstag') || t.kinds.includes('cinderhound')) t.kinds.push('werewolf'); if (t.kinds.includes('prismshade') || t.kinds.includes('glassling')) t.kinds.push('rimegolem'); if (t.kinds.includes('pyrehound') || t.kinds.includes('brinelurker')) t.kinds.push('orcraider'); } } catch (e) { }
 try { if (typeof RO_EXACT !== 'undefined') RO_EXACT['A warband approaches'] = 'Se apropie o ceată'; } catch (e) { }
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred15) { h.dataset.cred15 = 1; h.insertAdjacentHTML('beforeend', ' Orc, werewolf and frost golem: <b>KayKit Mystery Monthly</b> (CC0).'); } });
 window.__WB = WARBAND;

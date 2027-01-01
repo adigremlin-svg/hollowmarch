@@ -13,7 +13,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   check('prop pack loaded', await pg.evaluate(() => __G3.on && Object.keys(__G3.geo).length >= 20), await pg.evaluate(() => Object.keys(__G3.geo).length));
   check('hud art shown', await pg.evaluate(() => { const r = document.querySelector('#hudart').getBoundingClientRect(); return r.width > 100 && r.height > 20; }));
   for (const id of (process.env.Z || 'town,wild,steppe,rimefold,oss1,stillhold').split(',')) {
-    const r = await pg.evaluate(async id => { __H.changeZone(id, 'start'); await (__TWN.loading || 0); const z = __G.zone, p = __G.player, I = __R().info; for (let t = 0; t < 4; t++) { p.life = 1e6; __H.step(0.1); } await new Promise(f => setTimeout(f, 900));
+    const r = await pg.evaluate(async id => { __H.changeZone(id, 'start'); await __TH.ready; const z = __G.zone, p = __G.player, I = __R().info; for (let t = 0; t < 4; t++) { p.life = 1e6; __H.step(0.1); } await new Promise(f => setTimeout(f, 900));
       const W = z.W, seen = new Set(), i0 = Math.floor(p.z / 2) * W + Math.floor(p.x / 2), q = [i0]; seen.add(i0); while (q.length) { const i = q.pop(); for (const d of [1, -1, W, -W]) if (z.grid[i + d] === 1 && !seen.has(i + d)) { seen.add(i + d); q.push(i + d); } }
       let walk = 0; for (const v of z.grid) if (v === 1) walk++; return { tris: I.render.triangles, calls: I.render.calls, props: z.group.children.filter(o => o.name === 'gothic').length, reach: +(seen.size / walk).toFixed(3) }; }, id);
     check(id, r.tris < 220000 && r.props > 0 && r.reach > 0.9, JSON.stringify(r)); await pg.evaluate(() => { document.querySelector('#zonename').style.opacity = 0; }); await pg.screenshot({ path: `${OUT}_${id}.png` });

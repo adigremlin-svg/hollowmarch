@@ -19,14 +19,14 @@ const path = require('path'); const DIR = __dirname;
   const zones = (process.env.Z || 'town,saltreach,stillhold,emberfall,lastlight').split(',');
   if (process.env.FAR) await pg.evaluate(() => { __camDist(+(window.__FARD || 40)); });
   for (const id of zones) {
-    const r = await pg.evaluate(async id => { __H.changeZone(id, 'start'); const z = __G.zone, p = __G.player; await (__TWN.loading || Promise.resolve()); __TWN.attach(z);
+    const r = await pg.evaluate(async id => { __H.changeZone(id, 'start'); const z = __G.zone, p = __G.player; await __TH.ready; __TH.attach(z);
       for (let t = 0; t < 6; t++) { p.life = p.maxLife; __H.step(0.15); }
       const W = z.W, s = z.entries.start; const seen = new Uint8Array(W * W), st = [[Math.floor(s[0] / 2), Math.floor(s[1] / 2)]]; seen[st[0][1] * W + st[0][0]] = 1;
       while (st.length) { const [x, y] = st.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < W && z.grid[Y * W + X] === 1 && !seen[Y * W + X]) { seen[Y * W + X] = 1; st.push([X, Y]); } } }
       const near = (wx, wz) => { const x = Math.floor(wx / 2), y = Math.floor(wz / 2); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (seen[(y + dy) * W + x + dx]) return true; return false; };
       const bad = [...z.npcs.map(n => n.name), ...z.objects.map(o => o.k)].filter((n, i) => { const o = i < z.npcs.length ? z.npcs[i] : z.objects[i - z.npcs.length]; return !near(o.x, o.z); });
       const kkm = z.spec.decor.filter(d => d.k === 'kkm').length, inst = z.group.children.filter(o => o.name === 'townModel').length;
-      const missing = [...new Set(z.spec.decor.filter(d => d.k === 'kkm' && !__TWN.geos[d.m] && !(__HS.geos || {})[d.m]).map(d => d.m))];
+      const missing = [...new Set(z.spec.decor.filter(d => d.k === 'kkm' && d.m !== 'well' && !__TH.man[d.m]).map(d => d.m))];
       document.querySelectorAll('.toast,#toasts>*').forEach(e => e.remove());
       return { zone: z.id, tw: z._tw, npcs: z.npcs.length, objs: z.objects.map(o => o.k).join(','), unreachable: bad, kkm, inst, missing, entries: Object.keys(z.entries).join(',') }; }, id);
     console.log(JSON.stringify(r));
