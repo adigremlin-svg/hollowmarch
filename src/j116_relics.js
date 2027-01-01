@@ -96,7 +96,7 @@ AS2.load = () => AS2.loading || (AS2.loading = (async () => { while (!RL.done) a
 // ---- 4. loot on the ground ----
 RL.KINDS = { sword: 'sword', axe: 'axe', mace: 'mace', polearm: 'spear', bow: 'bow', staff: 'staff', wand: 'wand' };
 RL.SLOTS = { head: 'helm', torso: 'armor', gloves: 'gloves', boots: 'boots', belt: 'belt', ring: 'ring', amulet: 'amulet', shield: 'shield', scroll: 'scroll', key: 'key' };
-RL.lootOf = function (it) { const B = BASES[it.base]; if (!B) return null; const g = new THREE.Group(), add = (m, th, s) => { const o = this.mesh('l_' + m, th); o.scale.setScalar(s); g.add(o); };
+RL.lootOf = function (it) { const B = BASES[it.base]; if (!B) return null; if (typeof FOLK !== 'undefined' && FOLK.lootKey && FOLK.mesh(FOLK.lootKey)) return null; /* weapons and shields lie there as they look in the hand (j114) */ const g = new THREE.Group(), add = (m, th, s) => { const o = this.mesh('l_' + m, th); o.scale.setScalar(s); g.add(o); };
   if (B.slot === 'potion') { const th = this.hot(B.liquid || '#c02020', 'loot', 0.55); add('flask', th, 1.15); add('neck', th, 1.15); } else if (B.slot === 'rune') add('rune', this.hot('#ff8a20', 'loot', 0.35), 1.4); else if (B.slot === 'shard') add('gem', this.hot((SHARDS[it.shard] || {}).color || '#ffffff', 'loot', 0.6), 1.5);
   else { const k = B.slot === 'weapon' ? this.KINDS[B.vis] : this.SLOTS[B.slot]; if (!k) return null; add(k, 'loot', /ring|amulet|key|scroll/.test(k) ? 1.45 : 1.25); } return g; };
 LOOTFX.dress = wrap(LOOTFX.dress, function (orig, g, it) { if (RL.ok) try { const m = RL.lootOf(it); if (m) { RL.strip(g); g.add(m); } } catch (e) { console.warn('relic loot', e); } return orig.call(this, g, it); });
