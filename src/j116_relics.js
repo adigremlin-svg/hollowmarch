@@ -119,5 +119,11 @@ buildCage = wrap(buildCage, function (orig, m, t) { const r = orig(m, t); if (RL
 RL.banner = g => { if (RL.ok && g) { RL.strip(g); g.add(RL.mesh('x_banner', 'loot')); } };
 EXTRA_SKILLS.rallybanner = wrap(EXTRA_SKILLS.rallybanner, function (orig, ...a) { const r = orig(...a), f = G.fields.filter(q => q.banner && !q.remote).pop(); RL.banner(f && f.mesh); return r; });
 ptyBanner = wrap(ptyBanner, function (orig, ...a) { const f = orig(...a); RL.banner(f && f.mesh); return f; });
+// ---- 7. creatures outside the picture are not drawn (they used to be, up to 36 metres away, and twice because of their shadow) ----
+RL.cull = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere(), n: 0, out: 0 };
+RL.hide = function () { const C = this.cull, z = G.zone; if (!z || !z.monsters) return; camera.updateMatrixWorld(); C.f.setFromProjectionMatrix(C.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); C.n = C.out = 0;
+  for (const L of [z.monsters, G.summons || []]) for (const m of L) { const g = m.mesh; if (!g || !g.visible) continue; C.n++; C.s.center.set(m.x, 1.5, m.z); C.s.radius = m.boss ? 9 : 3.6; const on = C.f.intersectsSphere(C.s); if (!on) C.out++;
+    if (g.userData.seen === on) continue; g.userData.seen = on; g.traverse(o => { if (o.isMesh) o.layers.mask = on ? 1 : 0; }); } };
+UI.update = wrap(UI.update, function (orig, ...a) { const r = orig.apply(this, a); try { RL.hide(); } catch (e) { } return r; });
 RL.load();
 window.__RL = RL;
