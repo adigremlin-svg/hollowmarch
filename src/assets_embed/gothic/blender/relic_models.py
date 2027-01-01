@@ -440,5 +440,87 @@ def j_ember():
     for _ in range(9): a,e=b.r.uniform(0,6.3),b.r.uniform(-1.2,1.2); d=Vector((math.cos(a)*math.cos(e),math.sin(a)*math.cos(e),math.sin(e))); b.beam(d*.08,d*.20,.07,None,'ashlar',b.r.uniform(.1,.4))
     return b
 def j_drop(): b=fly('j_drop'); b.lathe([(0,-.45),(.06,-.2),(.14,.06),(.13,.16),(.06,.24),(0,.26)],9,'plaster',.95); return b
-ORDER=[n for n in list(globals()) if n[:2] in('q_','d_','l_','j_') or n[:3] in('wc_','wg_','wm_','wf_','wr_')]
+# =============================================================== x_ what was left of the old blocks and cones
+def x_brazier():
+    b=B('x_brazier',(.9,.9)); [b.beam((.30*math.cos(a),.30*math.sin(a),0),(.16*math.cos(a+.5),.16*math.sin(a+.5),.92),.05,None,'iron',.45) for a in [i/3*math.tau for i in range(3)]]; hoop(b,0,0,.42,.16,.05,'iron',.5,9)
+    b.lathe([(.10,.86),(.26,.94),(.34,1.10),(.37,1.14),(.30,1.13),(.0,1.06)],10,'iron',.5); [b.spike(.35*math.cos(a),.35*math.sin(a),1.08,.2,.03,'iron',.7,False) for a in [i/6*math.tau for i in range(6)]]; [b.box(b.r.uniform(-.16,.16),b.r.uniform(-.16,.16),1.06,.14,.12,.1,'ember',b.r.uniform(.5,1),rz=b.r.uniform(0,3)) for _ in range(7)]; return b
+def x_pole():
+    b=B('x_pole',(.5,.5)); b.beam((0,0,0),(.03,0,2.15),.10,None,'planks',.35); rubble(b,5,.2,.2,.12,.2); hoop(b,0,0,1.7,.05,.06,'iron',.4,7); b.lathe([(.06,2.06),(.14,2.24),(.16,2.36),(.0,2.30)],8,'iron',.5); [b.beam((.13*math.cos(a),.13*math.sin(a),2.2),(.19*math.cos(a),.19*math.sin(a),2.52),.03,None,'iron',.6) for a in [i/4*math.tau for i in range(4)]]; return b
+def drum(b,z,h,r,sh,jag=0):
+    n=12
+    for i in range(n):  # a fluted drum: every other rib stands out
+        a=i/n*math.tau; b.box(r*.86*math.cos(a),r*.86*math.sin(a),z,r*.30,r*.5,h+b.r.uniform(-jag,jag),'ashlar',sh+(.1 if i%2 else -.08),rz=a)
+    cyl(b,0,0,z,r*.84,h-.03,'ashlar',sh-.1,12)
+def x_broken():
+    b=B('x_broken',(1.6,1.4)); b.box(0,0,0,1.06,1.06,.2,'ashlar',.5,bev=.04); cyl(b,0,0,.2,.48,.12,'ashlar',.65,12); drum(b,.32,.62,.39,.55); drum(b,.95,.5,.37,.6,.22)
+    with b.at(.98,.34,.36,rz=.6,ry=pi/2): drum(b,-.5,1.0,.35,.5,.08)
+    rubble(b,9,.9,.7,.12,.3); return b
+def stone(b,w,h,t,top,sh=.55):
+    P=[(-w/2,0),(w/2,0),(w/2,h*.72)]+([(w*.36,h*.9),(0,h),(-w*.36,h*.9)] if top==0 else [(w*.5,h*.8),(.0,h),(-w*.5,h*.8)] if top==1 else [(w*.44,h*.86),(w*.12,h*.90),(.02,h*.76),(-w*.2,h*.83)])+[(-w/2,h*.72)]; b.prism(P,-t/2,t/2,'ashlar',sh)
+def x_grave():
+    b=B('x_grave',(.9,1.6)); b.box(0,.05,0,.84,.34,.12,'ashlar',.45,bev=.03)
+    with b.at(0,.05,.1,rx=.05,ry=.05): stone(b,.62,.98,.15,0); skull(b,0,-.09,.52,.42); b.box(0,-.085,.30,.4,.03,.035,'iron',.1); b.box(0,-.085,.22,.3,.03,.035,'iron',.1)
+    [b.box(b.r.uniform(-.24,.24),-.28-i*.15,-.03,b.r.uniform(.3,.5),.22,.13-.012*i,'thatch',.15,rz=b.r.uniform(-.3,.3),bev=.05) for i in range(6)]; candle(b,.33,-.2,0,.16); candle(b,.26,-.3,0,.10); return b
+def x_grave2():
+    b=B('x_grave2',(.9,1.6)); b.box(0,.05,0,.7,.32,.10,'ashlar',.45,bev=.03)
+    with b.at(0,.05,.08,ry=-.09): b.box(0,0,0,.17,.14,1.1,'ashlar',.6); b.box(0,0,.66,.66,.13,.16,'ashlar',.66); b.ring([(.17*math.cos(a),.74+.17*math.sin(a)) for a in [i/10*math.tau for i in range(10)]],[(.25*math.cos(a),.74+.25*math.sin(a)) for a in [i/10*math.tau for i in range(10)]],-.045,.045,'ashlar',.55)
+    [b.box(b.r.uniform(-.24,.24),-.28-i*.15,-.03,b.r.uniform(.3,.5),.22,.13-.012*i,'thatch',.15,rz=b.r.uniform(-.3,.3),bev=.05) for i in range(6)]; return b
+def x_bones(): b=B('x_bones',(1,1)); bonepile(b,9,.42,.42,0,2,.5); [b.beam((-.1+q*.1,-.2,.02),(-.04+q*.1,.02,.26),.035,None,'bone',.6) for q in range(3)]; return b
+def x_gate():  # the gate that ends a road: two piers with watching skulls and a broken lintel
+    b=B('x_gate',(4.6,1.3))
+    for q in (-1,1):
+        x=q*1.75; b.box(x,0,0,1.0,1.1,.36,'ashlar',.5,bev=.05)
+        for i in range(6): b.box(x+b.r.uniform(-.03,.03),b.r.uniform(-.03,.03),.36+i*.52,.74-.02*i,.78-.02*i,.50,'ashlar',.5+b.r.uniform(-.12,.14),rz=b.r.uniform(-.04,.04),bev=.045)
+        b.box(x,0,3.48,1.0,1.0,.2,'ashlar',.7,bev=.04); skull(b,x,-.42,2.2,.95); b.box(x,-.42,2.10,.5,.2,.1,'ashlar',.7); b.spike(x,0,4.15,.8,.12,'iron',.5); hoop(b,x,0,1.2,.53,.07,'iron',.3,8,.0)
+        for k in range(3): chain(b,x-q*.42,-.3+k*.3,2.6-k*.2,3.4,.05)
+    for i in range(7): b.box(-1.8+i*.6,0,3.68+.10*(1-abs(i-3)/3),.62,.8,.48,'ashlar',.55+b.r.uniform(-.1,.14),ry=(i-3)*.03,bev=.04)
+    b.box(0,-.44,3.72,.9,.14,.5,'gilt',.45,bev=.04); skull(b,0,-.5,3.74,.8); rubble(b,8,2.0,.7,.14,.34); return b
+def x_shard():  # a splinter thrown out of the ground, one unit wide and high; the spell sets size and colour
+    b=B('x_shard',(2,2)); 
+    for a,d,h,r,l in ((0,0,1,.46,0),(.4,.52,.62,.32,.3),(2.2,.55,.72,.34,.3),(3.9,.5,.5,.3,.35),(5.2,.58,.42,.26,.4)):
+        with b.at(d*math.cos(a),d*math.sin(a),0,rz=a,ry=l): b.lathe([(r*.8,-.05),(r,h*.3),(r*.62,h*.68),(0,h)],5,'plaster',.75,ph=a)
+    return b
+def x_rib(): # one rib of the bone cage, bent inward to -Y at the top
+    b=B('x_rib',(.3,.5)); P=[(0,.0,0),(0,.07,.25),(0,.09,.5),(0,.02,.75),(0,-.2,1.0)]; [b.beam(P[i],P[i+1],.13-.022*i,None,'bone',.6+.06*i) for i in range(4)]; ball(b,0,0,0,.10,'bone',.6,6); return b
+def x_banner():
+    b=B('x_banner',(1.2,.5)); b.beam((0,0,0),(0,0,3.05),.085,None,'planks',.35); b.beam((-.55,0,2.75),(.55,0,2.75),.06,None,'planks',.4); b.spike(0,0,3.0,.42,.09,'gilt',.8); b.banner(0,-.05,2.72,.95,1.55,.62); [ball(b,q*.57,0,2.75,.055,'gilt',.8,6) for q in(-1,1)]; rubble(b,6,.25,.25,.14,.26); skull(b,0,-.10,2.62,.46); return b
+def x_boat():
+    b=B('x_boat',(1.9,3.8)); S=[(-1.9,.03,.62),(-1.45,.42,.34),(-.8,.72,.26),(0,.82,.24),(.8,.76,.26),(1.4,.6,.30),(1.65,.5,.36)]
+    for i in range(len(S)-1):
+        (y0,w0,l0),(y1,w1,l1)=S[i],S[i+1]
+        for q in (-1,1):
+            for j in range(4):  # lapped planks, widening upward
+                f=lambda w,l,t:(q*w*(.45+.55*t**.6),l*(1-t)*.25+t*(.55+.28*(abs(l-.24)*2)))
+                a0,a1,c0,c1=f(w0,l0,j/4),f(w0,l0,(j+1)/4),f(w1,l1,j/4),f(w1,l1,(j+1)/4); o=.03*q
+                V=[(a0[0]+o,y0,a0[1]),(c0[0]+o,y1,c0[1]),(c1[0],y1,c1[1]),(a1[0],y0,a1[1])]; b.raw(V,[(0,1,2,3)],'planks',.38+.07*(j%2)); b.raw([(x-.03*q,y,z) for x,y,z in V],[(3,2,1,0)],'planks',.22)
+            b.beam((q*w0,y0,.56+.28*abs(l0-.24)*2),(q*w1,y1,.56+.28*abs(l1-.24)*2),.06,None,'planks',.6)
+        b.raw([(-w0*.5,y0,.13),(w0*.5,y0,.13),(w1*.5,y1,.13),(-w1*.5,y1,.13)],[(0,1,2,3)],'planks',.3)
+    b.box(0,1.66,.1,1.0,.06,.55,'planks',.35); [b.box(0,y,.36,1.45 if abs(y)<.5 else 1.2,.26,.05,'planks',.5) for y in (-.55,.55)]; b.beam((.5,-1.0,.5),(.35,1.3,.62),.045,None,'planks',.6); b.box(.49,-1.05,.46,.13,.42,.03,'planks',.6); b.lathe([(.16,.14),(.18,.2),(.07,.2)],9,'thatch',.6,-.2,1.1); b.beam((0,-1.85,.3),(0,-1.98,1.0),.09,None,'planks',.45); return b
+def x_salt():
+    b=B('x_salt',(3,1.6))
+    for x,y,k in ((-.85,.1,.72),(0,-.05,1),(.85,.15,.7)): b.lathe([(1.0*k,0),(.72*k,.34*k),(.40*k,.74*k),(.14*k,1.0*k),(0,1.06*k)],9,'snow',.85,x,y,0,ph=x)
+    [b.box(b.r.uniform(-1.4,1.4),b.r.uniform(-.8,-.4),0,.16,.14,.1,'snow',.8,rz=b.r.uniform(0,3),bev=.03) for _ in range(9)]; b.beam((.35,-.75,.0),(.15,-.25,1.25),.045,None,'planks',.45); b.box(.37,-.80,.0,.26,.05,.3,'iron',.5,rx=-.35); b.lathe([(.22,0),(.27,.34)],9,'planks',.4,-.55,-.75,cap=False); b.lathe([(.25,.24),(.0,.36)],9,'snow',.9,-.55,-.75); return b
+def x_net():
+    b=B('x_net',(2.6,.7)); 
+    for q in(-1,1): b.beam((q*1.1,-.28,0),(q*1.1,.0,2.1),.08,None,'planks',.35); b.beam((q*1.1,.28,0),(q*1.1,0,2.1),.08,None,'planks',.3)
+    b.beam((-1.3,0,2.02),(1.3,0,2.02),.08,None,'planks',.45); f=lambda u,v:(-1.05+2.1*u+.05*math.sin(v*5),-.10-.05*math.sin(u*9+v*3),2.0-v*(1.35+.3*math.sin(u*pi)))
+    for i in range(9): 
+        for j in range(6):
+            p,q1,q2=f(i/9+.0,j/6),f((i+1)/9,(j+1)/6),f((i+1)/9,j/6); b.beam(p,q1,.018,None,'thatch',.6); b.beam(q2,f(i/9,(j+1)/6),.018,None,'thatch',.5)
+    for i in range(6): p=f(.08+i*.168,1); ball(b,p[0],p[1],p[2],.06,'planks' if i%2 else 'cloth',.6,6)
+    return b
+def x_spikes():
+    b=B('x_spikes',(2.2,1.4)); b.beam((-1.1,.15,.38),(1.1,.15,.38),.15,None,'planks',.3); b.beam((-1.0,.42,.10),(1.0,.42,.10),.14,None,'planks',.25)
+    for i in range(6): x=-.9+i*.36; t=b.r.uniform(-.06,.06); b.beam((x,.5,0),(x+t,-.42,1.15),.12,None,'planks',.35+.08*(i%2)); b.push(TR(x+t,-.42,1.15)@RX(.68)); b.lathe([(.075,-.03),(0,.38)],5,'iron',.65); b.X.pop(); b.box(x,.15,.34,.2,.2,.16,'cloth',.25) if i%2 else None
+    return b
+def x_pier():  # 2.2 m of landing stage, 4 m wide, along Y
+    b=B('x_pier',(4,2.2)); [b.box(b.r.uniform(-.03,.03),-1.1+.275*(i+.5),.05+b.r.uniform(-.012,.012),4.0+b.r.uniform(-.1,.06),.25,.08,'planks',.42+b.r.uniform(-.14,.16),rz=b.r.uniform(-.008,.008)) for i in range(8)]
+    for q in(-1,1): b.beam((q*1.85,-1.1,-.04),(q*1.85,1.1,-.04),.16,None,'planks',.25); cyl(b,q*1.88,0,-.8,.13,1.75,'planks',.35,8,.115); b.lathe([(.15,.6),(.155,.72)],8,'thatch',.6,q*1.88,0,cap=False); b.lathe([(.145,.95),(0,1.0)],8,'iron',.5,q*1.88,0); [b.beam((q*1.88,s*0,.68),(q*1.88,s*1.1,.60),.035,None,'thatch',.55) for s in(-1,1)]
+    return b
+def x_bridge():  # 2 m of stone bridge, 6 m wide, along X
+    b=B('x_bridge',(2,6)); [b.box(-1+.5*(i+.5),-2.5+1.0*(j+.5),.0,.49,.98,.2+b.r.uniform(-.015,.015),'ashlar',.42+b.r.uniform(-.14,.14),bev=.02) for i in range(4) for j in range(5)]
+    for q in(-1,1): b.box(0,q*2.78,0,2.0,.46,.5,'ashlar',.45,bev=.03); b.box(0,q*2.78,.5,2.02,.56,.13,'ashlar',.65,bev=.03); b.box(-.72,q*2.78,0,.5,.62,.92,'ashlar',.55,bev=.04); b.spike(-.72,q*2.78,.9,.4,.09,'iron',.5)
+    return b
+
+ORDER=[n for n in list(globals()) if n[:2] in('q_','d_','l_','j_','x_') or n[:3] in('wc_','wg_','wm_','wf_','wr_')]
 ORDER=[n for n in ORDER if callable(globals()[n])]

@@ -105,5 +105,19 @@ lootMesh = wrap(lootMesh, function (orig, it, gold) { const g = orig(it, gold); 
 // ---- 5. what flies ----
 RL.FLY = { arrow: ['j_arrow', 'loot', 1], bonelance: ['j_lance', 'loot', 1], spine: ['j_spine', 'loot', 1], iceshard: ['j_shard', '#7ad0ff', 1], tear: ['j_drop', '#a8e0ff', 0.9], water: ['j_drop', '#3ab4ea', 1.15], fireball: ['j_ember', '#ff5a10', 1.25], firebolt: ['j_ember', '#ff6a18', 0.9], ash: ['j_ember', '#ff6a18', 1], blight: ['j_ember', '#50d818', 1] };
 spawnProjectile = wrap(spawnProjectile, function (orig, o, ...a) { const P = orig(o, ...a), F = P && RL.FLY[P.kind]; if (F && RL.ok && P.mesh) try { const sz = P.mesh.children.find(c => c.isMesh); RL.strip(P.mesh); const m = RL.mesh(F[0], F[1][0] === '#' ? RL.hot(F[1], 'loot', 1.3) : F[1]); m.castShadow = false; m.scale.setScalar(F[2] * (sz ? sz.scale.x : 1)); P.mesh.add(m); } catch (e) { console.warn('relic flight', e); } return P; });
+// ---- 6. the last of the old blocks and cones: fire bowls, graves, broken pillars, harbour things, the road gate, spell stones ----
+Object.assign(RL.PROP, {
+  grave(g, o, t) { RL.strip(g); g.add(RL.mesh(Math.random() < 0.5 ? 'x_grave' : 'x_grave2', t)); }, brokenpillar(g, o, t) { RL.strip(g); g.add(RL.mesh('x_broken', t)); },
+  boat(g, o) { RL.strip(g); const m = RL.mesh('x_boat', RL.prop(RL.zid)); m.scale.setScalar(o.s || 1); g.add(m); },
+  pier(g, o) { RL.strip(g); const L = o.len || 10, n = Math.max(1, Math.round(L / 2.2)), l = L / n; for (let i = 0; i < n; i++) { const m = RL.mesh('x_pier', RL.prop(RL.zid), 0, 0.06, -L / 2 + (i + 0.5) * l); m.scale.set((o.w || 4) / 4, 1, l / 2.2); g.add(m); } },
+  lbridge(g, o, t) { RL.strip(g); const L = o.len || 10, n = Math.max(1, Math.round(L / 2)), l = L / n; for (let i = 0; i < n; i++) { const m = RL.mesh('x_bridge', t, -L / 2 + (i + 0.5) * l); m.scale.set(l / 2, 1, (o.w || 6) / 6); g.add(m); } },
+});
+for (const [k, n] of Object.entries({ brazier: 'x_brazier', torchpole: 'x_pole', bones: 'x_bones', saltpile: 'x_salt', netrack: 'x_net', spikes: 'x_spikes' })) RL.PROP[k] = g => { RL.strip(g); g.add(RL.mesh(n, RL.prop(RL.zid))); };
+buildWaygate = wrap(buildWaygate, function (orig, c) { const g = orig(c); if (RL.ok) { for (const m of g.children.filter(q => q.isMesh && (q.geometry === GEO.wgPil || q.geometry === GEO.wgTop))) g.remove(m); g.add(RL.mesh('x_gate', RL.stone(RL.zid))); } return g; });
+spike = wrap(spike, function (orig, x, z, col, h, life, rad = 0.25) { const r = orig(x, z, col, h, life, rad); if (RL.ok) { const m = G.spikes[G.spikes.length - 1].m; m.geometry = RL.get('x_shard'); m.material = RL.mat(RL.hot('#' + new THREE.Color(col).getHexString(), 'loot', 0.3)); m.scale.x = m.scale.z = rad * 1.5; } return r; });
+buildCage = wrap(buildCage, function (orig, m, t) { const r = orig(m, t); if (RL.ok) { const g = G.cages[G.cages.length - 1].g; for (const b of [...g.children]) { if (b.geometry !== GEO.rib) { g.remove(b); continue; } const h = b.scale.y; b.geometry = RL.get('x_rib'); b.material = RL.mat('loot'); b.position.y = 0; b.scale.set(1.5, h, 1.5); b.rotation.set(0, Math.atan2(-b.position.x, -b.position.z), 0); } } return r; });
+RL.banner = g => { if (RL.ok && g) { RL.strip(g); g.add(RL.mesh('x_banner', 'loot')); } };
+EXTRA_SKILLS.rallybanner = wrap(EXTRA_SKILLS.rallybanner, function (orig, ...a) { const r = orig(...a), f = G.fields.filter(q => q.banner && !q.remote).pop(); RL.banner(f && f.mesh); return r; });
+ptyBanner = wrap(ptyBanner, function (orig, ...a) { const f = orig(...a); RL.banner(f && f.mesh); return f; });
 RL.load();
 window.__RL = RL;

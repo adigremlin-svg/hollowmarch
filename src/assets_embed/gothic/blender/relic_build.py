@@ -24,6 +24,7 @@ NAMES=lambda a:[n for n in RM.ORDER if not a or any(n.startswith(p) for p in a)]
 cmd,arg=sys.argv[1],sys.argv[2:]
 if cmd=='bake':  # every process bakes a slice: relic_build.py bake I N
     i,n=int(arg[0]),int(arg[1]); scene(); L=[getattr(RM,f)().name for f in RM.ORDER][i::n]; man=bake(L,f'/tmp/work/ui/relics_{i}.bin',.62)
+elif cmd=='add': scene(); bake([n for n in RM.ORDER if n.startswith(arg[0])] and [getattr(RM,f)().name for f in RM.ORDER if f.startswith(arg[0])],f'/tmp/work/ui/relics_9.bin',.62)  # relic_build.py add x_
 else:
     out=arg.pop(0); sp=float(arg.pop(0)); sc=scene(); M=mats('x'); L=[getattr(RM,f)() for f in NAMES(arg)]; C=max(3,math.ceil(math.sqrt(len(L)*1.6))); R=(len(L)+C-1)//C; row=sp*1.05
     for i,b in enumerate(L): o=build(b); dress(o,M); o.location=((i%C)*sp,-(i//C)*row,0); o.rotation_euler=(0,0,float(os.environ.get('RZ','.45')))

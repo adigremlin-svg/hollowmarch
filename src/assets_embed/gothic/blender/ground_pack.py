@@ -1,7 +1,7 @@
 """python ground_pack.py OUT: fine grime over the renders of ground_tex.py, the level of light each place was tuned for, then webp"""
 import sys, os, numpy as np
 from PIL import Image, ImageFilter
-G=dict(moss=((54,45,26),30,.5),salt=((203,178,139),34,.35),mud=((52,48,36),27,.5),basalt=((48,33,31),32,.35),frost=((98,122,144),38,.3),cobble=((68,68,66),33,.45),crypt=((74,73,72),21,.55),cave=((49,43,40),21,.5),glass=((128,122,122),58,.4))
+G=dict(moss=((50,45,29),19,.5),salt=((203,178,139),34,.35),mud=((52,48,36),27,.5),basalt=((48,33,31),32,.35),frost=((98,122,144),38,.3),cobble=((68,68,66),33,.45),crypt=((74,73,72),21,.55),cave=((49,43,40),21,.5),glass=((128,122,122),58,.4))
 def noise(n,lo,hi,seed,p=1.0):
     g=np.random.default_rng(seed); f=np.fft.fft2(g.normal(size=(n,n))); k=np.fft.fftfreq(n)*n; r=np.hypot(*np.meshgrid(k,k)); h=np.fft.ifft2(f*np.where((r>=lo)&(r<=hi),1/np.maximum(r,1)**p,0)).real; return h/h.std()
 def tone(n):
@@ -12,4 +12,6 @@ def tone(n):
 if __name__=='__main__':
     for n in G:
         if not os.path.exists(f'/tmp/work/gnd/{n}.png'): continue
-        f=f'{sys.argv[1]}/g_{n}.webp'; im=tone(n); im.save(f,quality=int(os.environ.get('Q','74')),method=6); print(n,im.size,os.path.getsize(f))
+        f=f'{sys.argv[1]}/g_{n}.webp'; im=tone(n)
+        if n=='moss': a=np.asarray(im).astype(float); l=a.mean(2,keepdims=True); im=Image.fromarray(np.clip(l+(a-l)*.72,0,255).astype('uint8'))  # fallen leaves, not embers
+        im.save(f,quality=int(os.environ.get('Q','74')),method=6); print(n,im.size,os.path.getsize(f))
