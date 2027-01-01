@@ -78,4 +78,4 @@ buildProp = wrap(buildProp, function (orig, kind, opt = {}) {
 });
 boot = wrap(boot, async function (orig, data) { const t0 = performance.now(); while (!MPROP.ready && performance.now() - t0 < 6000) await new Promise(r => setTimeout(r, 50)); return orig(data); });
 UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.credmp) { h.dataset.credmp = 1; h.insertAdjacentHTML('beforeend', ' Chest and shrine altar models: made for Hollowmarch with <b>Meshy</b>.'); } });
-window.__MPROP = MPROP; MPROP.load();
+window.__MPROP = MPROP;

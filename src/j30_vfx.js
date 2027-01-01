@@ -1,10 +1,10 @@
-// ===================== v30: spell and skill effects from the Kenney Particle Pack (CC0) =====================
+// ===================== v30: spell and skill effects (pictures: j116_signs) =====================
 // Flame puffs, smoke, shock rings, rune circles under casters, slash arcs on melee swings, lightning sprites and
 // textured projectile trails. Everything is additive sprites/quads from one small pool, capped so phones keep up.
 const KFX = {
   tex: {}, list: [], on: lsGet('hollowmarch_kfx') !== '0', max: 220,
   CLASS_COL: { warden: 0xffc060, emberwitch: 0xff7a30, bonebinder: 0x8dff9a, tidecaller: 0x5ad8ff },
-  init() { const L = new THREE.TextureLoader(); for (const [k, u] of Object.entries(KFX_DATA)) { const t = L.load(u); t.colorSpace = THREE.SRGBColorSpace; this.tex[k] = t; } },
+  init(data = {}) { const L = new THREE.TextureLoader(); for (const [k, u] of Object.entries(data)) { const t = L.load(u); t.colorSpace = THREE.SRGBColorSpace; this.tex[k] = t; } },
   // o: { tex, x, y, z, col, s0, s1, life, ground, rot, spin, op, vy, fadeIn, grow }
   add(o) {
     if (!this.on || !scene) return null; if (this.list.length >= this.max) { const old = this.list.shift(); old.m.parent && old.m.parent.remove(old.m); old.m.material.dispose(); }
@@ -64,7 +64,7 @@ const KFX = {
     this.add({ tex: pick(['spark_01', 'spark_02']), x: x2, y: y2, z: z2, col, s0: 1.6, s1: 2.2, life: 0.25 });
   },
 };
-KFX.init(); window.__KFXn = () => KFX.list.length; window.__KFX = KFX;
+window.__KFXn = () => KFX.list.length; window.__KFX = KFX;
 FX.update = wrap(FX.update, function (orig, dt) { orig.call(this, dt); KFX.update(dt); });
 FX.clearZoneFX = wrap(FX.clearZoneFX, function (orig) { orig.call(this); KFX.clear(); });
 // explosions: big bursts get a flash plus element-specific flame, frost, smoke or arcane swirl
@@ -94,5 +94,5 @@ simStep = wrap(simStep, function (orig, dt) { const r = orig(dt); kfxBurstBudget
   if (KFX.on && kfxTrailT > 0.045) { kfxTrailT = 0; for (const P of G.projectiles) { if (!P.kfx || !P.mesh || P.dead) continue; const [tex, col] = P.kfx; KFX.add({ tex, x: P.mesh.position.x + rnd(-0.08, 0.08), y: P.mesh.position.y + rnd(-0.08, 0.08), z: P.mesh.position.z + rnd(-0.08, 0.08), col, s0: tex === 'smoke_02' ? 0.7 : 0.6, s1: tex === 'smoke_02' ? 1.4 : 0.15, life: 0.35, op: 0.8, spin: rnd(-3, 3), fadeIn: 0.05, vy: tex === 'flame_02' ? 0.8 : 0 }); } }
   return r; });
 // menu toggle next to the other display options
-{ const prev = typeof assetMenuHTML === 'function' ? assetMenuHTML : null; if (prev) assetMenuHTML = function () { return prev() + `<label class="vol"><input type="checkbox" id="kfxChk"${KFX.on ? ' checked' : ''} style="flex:0">Spell effects (Kenney particles)</label>`; };
+{ const prev = typeof assetMenuHTML === 'function' ? assetMenuHTML : null; if (prev) assetMenuHTML = function () { return prev() + `<label class="vol"><input type="checkbox" id="kfxChk"${KFX.on ? ' checked' : ''} style="flex:0">Spell effects</label>`; };
   document.addEventListener('change', e => { if (e.target && e.target.id === 'kfxChk') { KFX.on = e.target.checked; lsSet('hollowmarch_kfx', KFX.on ? '1' : '0'); if (!KFX.on) KFX.clear(); } }); }

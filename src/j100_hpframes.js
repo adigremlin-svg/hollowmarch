@@ -1,5 +1,5 @@
 // ===================== v121: ornate frames around the monster life bars =====================
-// Two frames Adrian made with Meshy (text to image): dark iron with gold trim for ordinary monsters, horned skulls and
+// Two frames modelled and rendered in Blender (v141): dark iron with gold trim for ordinary monsters, horned skulls and
 // spikes for champions, uniques, warband chiefs and bosses. The frame is a picture; the red fill under it is still the
 // code-drawn bar from v78 (j74_monbars), so it drains with every hit. The frame is cut in five strips (two end caps,
 // the middle ornament and two plain stretches between them), so a bar of any width keeps its caps and ornament
@@ -13,7 +13,7 @@ const HPF = {
   mats: {}, grad: null, on: (() => { try { return localStorage.getItem('hollowmarch_hpframes') !== '0'; } catch (e) { return true; } })(),
   mat(k) {
     if (this.mats[k]) return this.mats[k];
-    const img = new Image(); img.src = HPF_DATA[k]; const tx = new THREE.Texture(img); img.onload = () => { tx.needsUpdate = true; };
+    const img = new Image(); img.src = GOTHIC_DATA['f_' + k]; const tx = new THREE.Texture(img); img.onload = () => { tx.needsUpdate = true; };
     tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter;
     return this.mats[k] = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false, alphaTest: 0.02 });
   },

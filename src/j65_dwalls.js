@@ -96,5 +96,4 @@ buildZone = wrap(buildZone, function (orig, z) {
   } catch (e) { console.warn('dwalls', e); }
 });
 setTimeout(() => DWALLS.load(), 1800);
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred10) { h.dataset.cred10 = 1; h.insertAdjacentHTML('beforeend', ' Dungeon walls: <b>KayKit Dungeon Remastered</b> (CC0).'); } });
 window.__DW = DWALLS; DWALLS.T3 = THREE;

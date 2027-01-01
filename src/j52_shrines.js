@@ -11,7 +11,7 @@ const SHRINE_GLYPH = {
   fleet: '<path d="M8 30 L30 30 L22 38 M10 22 L36 22 L28 14 M16 14 L26 14" stroke="#e8f0ff" stroke-width="4" fill="none" stroke-linecap="round"/>',
 };
 const SHRINE_BG = { exp: '#2a2008', refill: '#2a0808', skill: '#140c2a', frenzy: '#2a1206', fortune: '#06200e', protect: '#081a2a', fleet: '#141a24' };
-const shrineIconURL = k => svgURL(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="6" fill="${SHRINE_BG[k] || '#111'}"/>${SHRINE_GLYPH[k] || ''}</svg>`);
+let shrineIconURL = k => svgURL(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="6" fill="${SHRINE_BG[k] || '#111'}"/>${SHRINE_GLYPH[k] || ''}</svg>`);
 window.SHRINE_BUFFS = ['frenzy', 'fortune', 'protect', 'fleet'].map(k => [k + 'shrine', shrineIconURL(k), SHRINE[k].name + ': ' + SHRINE[k].msg]);
 
 // ---- the model ----

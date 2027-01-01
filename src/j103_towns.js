@@ -332,8 +332,8 @@ TWN.sheet = (x0, size, y, mat) => { const g = new THREE.PlaneGeometry(size, size
 TWN.surface = function (z) {
   const id = z._tw, grp = z.group, S = z.W * T;
   // paved streets in the town's own stone
-  if (typeof GTEX_DATA !== 'undefined' && GTEX_DATA.cobble && z.townRoad && localStorage.getItem('hollowmarch_gtex') !== '0') {
-    const map = new THREE.TextureLoader().load(GTEX_DATA.cobble); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(S / 5, S / 5); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  if (typeof GOTHIC_DATA !== 'undefined' && GOTHIC_DATA.g_cobble && z.townRoad && localStorage.getItem('hollowmarch_gtex') !== '0') {
+    const map = new THREE.TextureLoader().load(GOTHIC_DATA.g_cobble); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(S / 5, S / 5); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
     const road = z.townRoad, alpha = TWN.mask(0, S, 0.5, (x, y) => { const tx = Math.floor(x / T), ty = Math.floor(y / T); return tx >= 0 && ty >= 0 && tx < z.W && ty < z.W && road[ty * z.W + tx] === 1; }, 2);
     const m = new THREE.MeshStandardMaterial({ map, alphaMap: alpha, color: new THREE.Color(TWN.ROAD[id] || '#a0988c'), roughness: 0.9, metalness: 0, transparent: true, opacity: id === 'lastlight' ? 0.55 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     const s = TWN.sheet(0, S, 0.012, m); s.renderOrder = 1; grp.add(s); }

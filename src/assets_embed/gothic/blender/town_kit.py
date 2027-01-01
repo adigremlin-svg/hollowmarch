@@ -3,7 +3,7 @@ Every piece carries its own texture coordinates (one picture = 3 m), a surface (
 import bpy, bmesh, math, random, json, struct, gzip
 import numpy as np
 from mathutils import Vector, Matrix, noise
-MAT={k:i for i,k in enumerate(['masonry','plaster','planks','shingle','iron','cloth','thatch','window','snow'])}
+MAT={k:i for i,k in enumerate(['masonry','plaster','planks','shingle','iron','cloth','thatch','window','snow','ashlar','gilt','bone','ember'])}
 RX=lambda a:Matrix.Rotation(a,4,'X'); RY=lambda a:Matrix.Rotation(a,4,'Y'); RZ=lambda a:Matrix.Rotation(a,4,'Z'); TR=lambda x,y,z:Matrix.Translation((x,y,z))
 MODELS={}; PQ=400  # positions in steps of 2.5 mm
 def arch_pts(w,spring,n=4,k=1.0):  # pointed arch, left foot over the point to right foot; k: 0.5 round .. 1 pointed
@@ -187,7 +187,7 @@ def build(b):
         if not E: break
         bmesh.ops.subdivide_edges(bm,edges=E,cuts=1,use_grid_fill=True)
     bmesh.ops.triangulate(bm,faces=bm.faces); D=[f for f in bm.faces if f.calc_area()<1e-6 or f.calc_center_median().z<-.03]; bmesh.ops.delete(bm,geom=D,context='FACES'); bm.to_mesh(me); bm.free(); return o
-def bake(names,out):
+def bake(names,out,soft=0):
     """occlusion per corner, then the packed file: int16 position, int16 uv, int8 normal, uint8 shade, uint8 surface; gzip. Read by TH.read in j113_towns3d.js"""
     sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=40; w=bpy.data.worlds.new('w'); sc.world=w; w.light_settings.distance=2.4
     man={}; blob=b''; T=0
@@ -198,6 +198,11 @@ def bake(names,out):
         o.select_set(True); bpy.context.view_layer.objects.active=o; bpy.context.view_layer.update(); bpy.ops.object.bake(type='AO',target='VERTEX_COLORS')
         L=len(me.loops); ao=np.empty(L*4,'f'); me.color_attributes['ao'].data.foreach_get('color',ao); ao=ao.reshape(-1,4)[:,0]; lv=np.empty(L,'i'); me.loops.foreach_get('vertex_index',lv); co=np.empty(len(me.vertices)*3,'f'); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)[lv]
         uv=np.empty(L*2,'f'); me.uv_layers['u'].data.foreach_get('uv',uv); uv=uv.reshape(-1,2); fn=np.empty(len(me.polygons)*3,'f'); me.polygons.foreach_get('normal',fn); fn=np.repeat(fn.reshape(-1,3),3,0); mi=np.empty(len(me.polygons),'i'); me.attributes['m'].data.foreach_get('value',mi); mi=np.repeat(mi,3)
+        if soft:
+            by={}; fs=fn.copy(); tri=np.empty(len(me.polygons),'f'); me.polygons.foreach_get('area',tri); wt=np.repeat(tri,3)
+            for j,k in enumerate(map(tuple,np.round(co*500).astype(int))): by.setdefault(k,[]).append(j)
+            for L_ in by.values(): A=fn[L_]; W=((A@A.T>soft)*wt[L_])@A; fs[L_]=W/np.maximum(np.linalg.norm(W,axis=1,keepdims=True),1e-9)
+            fn=fs
         ci=np.flatnonzero(mi//16==MAT['cloth'])  # cloth is lit as one soft sheet: normals averaged over faces that meet and look the same way
         if len(ci):
             by={}

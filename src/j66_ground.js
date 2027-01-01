@@ -1,4 +1,5 @@
 // ===================== v70/v118: textured ground for the towns, the wilds and the late dungeons =====================
+// v141: all nine are modelled and rendered in Blender now (assets_embed/gothic/blender/ground_tex.py).
 // The painted canvas ground is swapped for a tiling ground texture, tinted per zone so it keeps each act's mood.
 // v119: Act I-III dungeons get Adrian's Meshy crypt, cave and glass-temple floors.
 // v118: the photos were replaced by Adrian's own seamless Meshy ground textures, one per act plus cobblestone for the
@@ -17,8 +18,8 @@ const GTEX = {
   },
   tex: {}, mats: {},
   texture(k, span) {
-    const key = k + '@' + span; if (this.tex[key]) return this.tex[key]; if (typeof GTEX_DATA === 'undefined' || !GTEX_DATA[k]) return null;
-    const t = new THREE.TextureLoader().load(GTEX_DATA[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; const r = 4 / span; t.repeat.set(r, r);
+    const key = k + '@' + span; if (this.tex[key]) return this.tex[key]; const src = typeof GOTHIC_DATA !== 'undefined' && GOTHIC_DATA['g_' + k]; if (!src) return null;
+    const t = new THREE.TextureLoader().load(src); t.wrapS = t.wrapT = THREE.RepeatWrapping; const r = 4 / span; t.repeat.set(r, r);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return this.tex[key] = t;
   },
   apply(z) {
@@ -32,5 +33,4 @@ const GTEX = {
   },
 };
 buildZone = wrap(buildZone, function (orig, z) { orig(z); try { GTEX.apply(z); } catch (e) { console.warn('ground', e); } });
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred11) { h.dataset.cred11 = 1; h.insertAdjacentHTML('beforeend', ' Ground textures made for Hollowmarch with <b>Meshy</b>.'); } });
 window.__GTEX = GTEX;

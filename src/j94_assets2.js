@@ -3,7 +3,7 @@
 // game-icons.net (CC BY 3.0): echo stone glyphs, pylon buff icons, nemesis crown-skull, ember and bestiary marks.
 const AS2 = { tpl: null, loading: null, t: 0, tex: {} };
 const giSVG = (k, col, bg) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${bg || ''}<g fill="${col}">${GI2[k] || ''}</g></svg>`;
-const giURL = (k, col, bg) => svgURL(giSVG(k, col, bg));
+let giURL = (k, col, bg) => svgURL(giSVG(k, col, bg));
 AS2.load = () => AS2.loading || (AS2.loading = (async () => {
   try { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); const L = new GLTFLoader(), tpl = {};
     for (const k in KAY2_GLB) { const g = await new Promise((res, rej) => L.parse(b64buf(KAY2_GLB[k]), '', res, rej)); g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (k === 'pillar_decorated' && o.material) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.55); } } });

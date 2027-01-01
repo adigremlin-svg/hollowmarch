@@ -13,7 +13,7 @@ const RO_EXACT = {
   'Low': 'Scăzută', 'Medium': 'Medie', 'High': 'Ridicată', 'Show FPS': 'Arată FPS', 'Landscape on a phone held upright': 'Landscape pe telefon ținut vertical',
   'Animated 3D models (heroes, skeletons, wolves)': 'Modele 3D animate (eroi, schelete, lupi)', 'Painted icons (skills and items)': 'Iconițe pictate (skill-uri și obiecte)', 'Painted icons on': 'Iconițe pictate pornite', 'Classic icons on': 'Iconițe clasice pornite', 'Gameplay': 'Joc',
   'Always show loot names': 'Arată mereu numele drop-urilor', 'Loot': 'Drop-uri', 'Show every item': 'Arată toate itemele', 'Hide plain gear': 'Ascunde echipamentul simplu', 'Hide plain and magic gear': 'Ascunde echipamentul simplu și magic',
-  'Drink mana potions automatically': 'Bea automat poțiuni de mana', 'Spell effects (Kenney particles)': 'Efecte de vrăji (particule Kenney)', 'Glow and vignette (bloom)': 'Strălucire și vignetă (bloom)',
+  'Drink mana potions automatically': 'Bea automat poțiuni de mana', 'Spell effects': 'Efecte de vrăji', 'Glow and vignette (bloom)': 'Strălucire și vignetă (bloom)',
   'Ambient particles and mist': 'Particule ambientale și ceață', 'Vibration (phone)': 'Vibrații (telefon)', 'Battery saver (30 FPS, fewer effects)': 'Economie baterie (30 FPS, mai puține efecte)', 'Zone music': 'Muzică pe zone',
   'Sound': 'Sunet', 'Recorded sound effects': 'Efecte sonore înregistrate', 'Orchestral boss music': 'Muzică orchestrală la boși', 'Master': 'General', 'Music': 'Muzică', 'Effects': 'Efecte',
   'Load sound pack…': 'Încarcă pachet de sunete…', 'Use built-in sounds': 'Folosește sunetele incluse', 'Abandon hero (delete save)': 'Renunță la erou (șterge salvarea)', 'Press again to really delete this hero.': 'Apasă din nou ca să ștergi eroul.',

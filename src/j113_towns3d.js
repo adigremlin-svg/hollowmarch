@@ -5,7 +5,7 @@
 // Sources: assets_embed/gothic/blender/town_kit.py (walls, roofs, windows), town_models.py (buildings), town_tex.py (surfaces).
 // One material per town: a stack of nine tiling surfaces, the surface and its shade are stored per corner, occlusion is baked.
 // Every model is one instanced draw per quarter of the town; windows glow by themselves, chimneys smoke in one draw.
-const TH = { on: typeof GOTHIC_DATA !== 'undefined' && !!GOTHIC_DATA.towns && typeof DecompressionStream !== 'undefined', geo: {}, man: {}, mats: {}, tex: null, ready: null, pending: new Set(), LAY: ['masonry', 'plaster', 'planks', 'shingle', 'iron', 'cloth', 'thatch', 'window', 'snow'] };
+const TH = { on: typeof GOTHIC_DATA !== 'undefined' && !!GOTHIC_DATA.towns && typeof DecompressionStream !== 'undefined', geo: {}, man: {}, mats: {}, tex: null, ready: null, pending: new Set(), LAY: ['masonry', 'plaster', 'planks', 'shingle', 'iron', 'cloth', 'thatch', 'window', 'snow', 'ashlar', 'gilt', 'bone', 'ember'] };
 // colour of every surface per town, multiplied over the grey pictures, and how brightly the windows burn
 TH.TINT = {
   town: { masonry: [0.8, 0.8, 0.84], plaster: [0.95, 0.84, 0.68], planks: [0.86, 0.72, 0.6], shingle: [0.56, 0.57, 0.64], thatch: [0.86, 0.76, 0.56], iron: [0.7, 0.68, 0.68], cloth: [0.34, 0.12, 0.09], glow: 1.5 },
@@ -41,15 +41,16 @@ TH.load = function () {
 };
 TH.mat = function (id) {
   if (this.mats[id]) return this.mats[id]; const T_ = this.TINT[id] || this.TINT.town, m = new THREE.MeshLambertMaterial({ color: 0xffffff }); addOcclusion(m); const prev = m.onBeforeCompile;
-  const U = { tA: { value: this.tex }, tT: { value: this.LAY.map(k => new THREE.Vector3(...(T_[k] || [1, 1, 1])).multiplyScalar(1.55)) }, tF: { value: T_.fill || 0.14 }, tJ: { value: T_.joint || 0.18 }, tG: { value: T_.glow }, tS: { value: id === 'lastlight' ? 1 : 0 } };
+  const U = { tA: { value: this.tex }, tT: { value: this.LAY.map(k => new THREE.Vector3(...(T_[k] || [1, 1, 1])).multiplyScalar(1.55)) }, tF: { value: T_.fill || 0.14 }, tJ: { value: T_.joint || 0.18 }, tG: { value: T_.glow }, tS: { value: T_.snowy || id === 'lastlight' ? 1 : 0 }, tW: { value: new THREE.Vector3(...(T_.warm || [1, 0.72, 0.42])) }, tE: { value: new THREE.Vector3(...(T_.hot || [0, 0, 0])) } };
   m.onBeforeCompile = sh => { prev(sh); Object.assign(sh.uniforms, U);
     sh.vertexShader = 'attribute vec2 aS; varying vec2 vTu; varying float vTa, vTn; flat varying float vTl, vTs;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTu = uv; vTa = aS.x / 248.0; vTl = floor(aS.y / 16.0 + 0.01); vTs = mod(aS.y, 16.0) / 15.0; vTn = normal.y;');
-    sh.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray tA; uniform vec3 tT[9]; uniform float tG, tS, tF, tJ; varying vec2 vTu; varying float vTa, vTn; flat varying float vTl, vTs; float tH;\n' + sh.fragmentShader
+    sh.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray tA; uniform vec3 tT[13], tW, tE; uniform float tG, tS, tF, tJ; varying vec2 vTu; varying float vTa, vTn; flat varying float vTl, vTs; float tH;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `vec3 tc = texture(tA, vec3(vTu, vTl)).rgb; tH = dot(tc, vec3(0.3, 0.59, 0.11)); int tl = int(vTl + 0.5); if (tl == 0) tc = mix(tc, texture(tA, vec3(vTu, 0.0), 9.0).rgb, tJ);
-        float ta = vTa * vTa * 1.05 + 0.12; bool tw = tl == 7;
+        float ta = vTa * vTa * 1.05 + 0.12; bool tw = tl == 7 || tl == 12;
+        if (tl == 4 && vTs < 0.01) ta = 0.0; // iron with no shade at all is a hole
         diffuseColor.rgb = tw ? tc * 0.06 : tc * tT[tl] * (0.45 + 1.1 * vTs) * ta;
-        if (tS > 0.5 && tl != 7 && tl != 8) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.47, 0.55) * ta, smoothstep(0.55, 0.95, vTn) * 0.7);`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (!tw) totalEmissiveRadiance += diffuseColor.rgb * tF * (0.75 + 0.25 * vTn);\n if (tw) totalEmissiveRadiance += tc * tc * vec3(1.0, 0.72, 0.42) * tG * (0.02 + 1.5 * vTs * vTs);')
+        if (tS > 0.5 && !tw && tl != 8) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.47, 0.55) * ta, smoothstep(0.55, 0.95, vTn) * 0.7);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (!tw) totalEmissiveRadiance += diffuseColor.rgb * tF * (0.75 + 0.25 * vTn);\n if (tw && tW.b > 0.44) tc = vec3(tH * 1.25); // cold fires: the picture of the warm one in grey, coloured below\n if (tw) totalEmissiveRadiance += tc * tc * tW * tG * (0.02 + 1.5 * vTs * vTs);\n if (tl == 1 || tl == 9) totalEmissiveRadiance += tE * (0.25 + tH * 1.5);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 qx = dFdx(vViewPosition), qy = dFdy(vViewPosition); float hx = dFdx(tH), hy = dFdy(tH); vec3 r1 = cross(qy, normal), r2 = cross(normal, qx); float dt = dot(qx, r1); vec3 gr = sign(dt) * (hx * r1 + hy * r2); normal = normalize(abs(dt) * normal + gr * (tl == 5 ? 0.012 : 0.045)); }`); };
   m.customProgramCacheKey = () => 'th138'; return this.mats[id] = m;

@@ -1,11 +1,11 @@
-// ===================== v57: richer effects from the Kenney Particle Pack (CC0) =====================
+// ===================== v57: richer effects (pictures: j116_signs) =====================
 // Soft shock rings, danger circles with a glowing rim, a flash and rolling smoke on explosions, impact stars and
 // sword slashes on hits, and real scorch marks. A small pool of sprites (no lights, no new shaders) keeps it cheap.
 const KVFX = {
   tex: {}, ready: false, pool: [], live: [], lastHit: new WeakMap(), MAX: 48,
-  init() {
-    if (typeof KVFX_DATA === 'undefined') return; const keys = Object.keys(KVFX_DATA); let n = 0;
-    for (const k of keys) { const img = new Image(); img.onload = () => { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.tex[k] = t; if (++n === keys.length) this.done(); }; img.onerror = () => { if (++n === keys.length) this.done(); }; img.src = 'data:image/png;base64,' + KVFX_DATA[k]; }
+  init(KVFX_DATA = {}) {
+    const keys = Object.keys(KVFX_DATA); let n = 0;
+    for (const k of keys) { const img = new Image(); img.onload = () => { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; this.tex[k] = t; if (++n === keys.length) this.done(); }; img.onerror = () => { if (++n === keys.length) this.done(); }; img.src = KVFX_DATA[k]; }
   },
   done() { this.ready = !!(this.tex.ring && this.tex.star); if (this.tex.scorch) TEX.decal_scorch = this.tex.scorch; },
   plane: null,
@@ -55,6 +55,4 @@ damageMonster = wrap(damageMonster, function (orig, m, pkt, src) {
   } } } catch (e) { }
   return r;
 });
-KVFX.init();
-UI.renderHelp = wrap(UI.renderHelp, function (orig) { orig.call(this); const h = $('#help'); if (h && !h.dataset.cred7) { h.dataset.cred7 = 1; h.insertAdjacentHTML('beforeend', ' Spell rings, smoke, sparks and scorch marks: <b>Kenney</b> Particle Pack (CC0).'); } });
 window.__KVFX = KVFX; window.__FXT = { FX, dmg: (...a) => damageMonster(...a) };

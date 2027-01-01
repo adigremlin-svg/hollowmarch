@@ -69,7 +69,7 @@ const RWD = {
 };
 const COS_ICON = { title: 'laurel-crown', trail: 'footprint', dye: 'cape', aura: 'aura' };
 const rwdIcon = ([k, a]) => k === 'cos' ? COS_ICON[cosInfo('embers_' + a).slot] : RWD[k].i;
-const dayIcon = (k, col) => svgURL(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g color="${col}" fill="${col}">${DAY_GI[k] || ''}</g></svg>`);
+let dayIcon = (k, col) => svgURL(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g color="${col}" fill="${col}">${DAY_GI[k] || ''}</g></svg>`);
 DAY.gold = a => { const p = G.player, l = p ? p.level : 1; return Math.round(a * (150 + l * 120)); };
 
 // ---------- account state ----------

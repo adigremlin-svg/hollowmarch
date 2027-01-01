@@ -1,8 +1,9 @@
 """v138: nine tiling building surfaces for the towns (3 m square each), modelled and rendered in Blender.
 Run: python town_tex.py [names...]  ->  /tmp/work/tex/NAME.png ; town_pack.py joins them into towntex.webp"""
 import bpy, sys, math, random
+import os
 N=512; S=3.0; MARG=.0
-ALL=['masonry','plaster','planks','shingle','iron','cloth','thatch','window','snow']
+ALL=['masonry','plaster','planks','shingle','iron','cloth','thatch','window','snow','ashlar','gilt','bone','ember']
 def scene():
     bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; r=sc.render; r.engine='CYCLES'; sc.cycles.samples=24; sc.cycles.use_denoising=False; sc.cycles.max_bounces=2
     r.resolution_x=r.resolution_y=N; sc.view_settings.view_transform='Standard'; r.image_settings.color_mode='RGB'
@@ -127,6 +128,32 @@ def window(r):  # leaded lights: warm glass, dark cames. One picture is 3 m, so 
         for s in (1,-1): 
             a=(i*c,-c*1); X=S/2/1+0; L_=S+2*c; dx=s*L_/2; P=[(a[0]-.013,a[1]),(a[0]+.013,a[1]),(a[0]+dx+.013,a[1]+L_),(a[0]+dx-.013,a[1]+L_)]; K.append(([(u,v,-.1) for u,v in P],[(u,v,.02) for u,v in P],.5))
     mesh(K,mat((.012,.011,.010),(.03,.027,.024)),0)
+def ashlar(r):  # v141 dungeons: big dressed blocks, worn edges, chisel marks
+    plane(-.03,mat((.02,.019,.018),(.05,.047,.043))); I=[]; y=0
+    for j,h in enumerate([.62,.46,.56,.44,.52,.40]):
+        x=x0=.35*j%1; 
+        while x<x0+S-.01:
+            w=r.uniform(.62,1.05)
+            if x0+S-(x+w)<.5: w=x0+S-x
+            c=[r.uniform(.01,.06) if r.random()<.35 else .006 for _ in range(4)]; g=.010; X0,X1,Y0,Y1=x+g,x+w-g,y+g,y+h-g; z=r.uniform(.05,.085); a,b=r.uniform(-.03,.03),r.uniform(-.03,.03)
+            P=[(X0+c[0],Y0),(X1-c[1],Y0),(X1,Y0+c[1]),(X1,Y1-c[2]),(X1-c[2],Y1),(X0+c[3],Y1),(X0,Y1-c[3]),(X0,Y0+c[0])]; I.append(([(u,v,-.1) for u,v in P],[(u,v,z+a*(u-x)+b*(v-y)) for u,v in P],r.random())); x+=w
+        y+=h
+    mesh(I,mat((.15,.143,.135),(.37,.355,.335),1.3,fine=13,bump=.75,vary=.26,spots=(1.0,.57,.68,(.09,.088,.078))),.022,3)
+    K=[]
+    for _ in range(7):
+        x,y=r.uniform(0,S),r.uniform(0,S); a=r.uniform(0,6.3)
+        for _ in range(r.randint(4,8)):
+            a+=r.uniform(-.7,.7); l=r.uniform(.06,.16); x2,y2=x+math.cos(a)*l,y+math.sin(a)*l; nx,ny=-math.sin(a)*.005,math.cos(a)*.005; P=[(x+nx,y+ny),(x-nx,y-ny),(x2-nx,y2-ny),(x2+nx,y2+ny)]; K.append(([(u,v,-.1) for u,v in P],[(u,v,.095) for u,v in P],.5)); x,y=x2,y2
+    mesh(K,mat((.03,.028,.025),(.06,.055,.05)),0)
+def gilt(r):  # old gold with an engraved lattice
+    plane(0,mat((.20,.115,.03),(.66,.45,.17),1.7,fine=9,bump=.55,vary=0,spots=(1.5,.56,.70,(.11,.07,.03)))); I=[]; n=12; c=S/n
+    for i in range(n):
+        for j in range(n):
+            x,y=(i+.5)*c,(j+.5)*c; q=c*.30; P=[(x,y-q),(x+q,y),(x,y+q),(x-q,y)]; p=c*.12; I.append(([(u,v,-.1) for u,v in P],[(x,y-p,.03),(x+p,y,.03),(x,y+p,.03),(x-p,y,.03)],r.random()))
+    mesh(I,mat((.30,.18,.05),(.85,.62,.27),2,fine=9,bump=.3,vary=.3),.008)
+def bone(r): plane(0,mat((.30,.255,.18),(.66,.60,.47),1.6,1.0,2.6,10,.55,0,spots=(1.3,.55,.70,(.20,.155,.10))))
+def ember(r):  # molten or enchanted: a bright body with darker drifting veins; the game gives it its colour
+    plane(0,mat((.30,.07,.01),(1.0,.62,.22),1.3,fine=4,bump=.1,vary=0,emit=.5))
 def snow(r): plane(0,mat((.60,.63,.68),(.86,.88,.90),.8,fine=5,bump=.5,vary=0))
 for n in sys.argv[1:] or ALL:
     sc=scene(); globals()[n](random.Random(ALL.index(n)*7+5)); sc.render.filepath=f'/tmp/work/tex/{n}.png'; bpy.ops.render.render(write_still=True); print('OK',n,flush=True)
