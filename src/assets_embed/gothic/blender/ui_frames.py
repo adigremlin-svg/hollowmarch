@@ -46,4 +46,9 @@ elif W=='ring':
         if k: spike(X,Y,a,.62,.9,.45,I); spike(X,Y,a+math.pi,.62,.34,.6,B); ball(X,Y,.7,.2,R)
         for s in (-1,1): t=a+s*.19; tube([((r0+.5)*math.cos(t),(r0+.5)*math.sin(t),.3),((r0+.86)*math.cos(t+s*.03),(r0+.86)*math.sin(t+s*.03),.4),((r0+.82)*math.cos(t+s*.12),(r0+.82)*math.sin(t+s*.12),.35),((r0+.66)*math.cos(t+s*.20),(r0+.66)*math.sin(t+s*.20),.2)],.15,I,[1,1,.7,.05])
     poly([(-.55,r0+.1),(0,r0-.35),(.55,r0+.1),(.45,r0+.85),(-.45,r0+.85)],.3,.7,I,.1); skull(0,r0+.42,1.05,1.1,N)
+elif W=='icon':  # the picture on the phone's home screen and the small loading medallion
+    w=10; sc=reset(w,w,51.2,48,0,0); I=IRON(scale=1,radius=.07); B=BRONZE(scale=1.6,radius=.05); R=BLOOD(scale=2); N=mat('hb',(.30,.25,.19),(.78,.68,.52),metal=.1,rough=.5,scale=2.4,radius=.05); E=mat('bk',(.05,.008,.006),(.17,.022,.014),metal=0,rough=.8,scale=.8,radius=.05)
+    poly([(-6,-6),(6,-6),(6,6),(-6,6)],-.6,-.3,E,.01)
+    q=3.9; O=[(-4.75,-q),(-q,-4.75),(q,-4.75),(4.75,-q),(4.75,q),(q,4.75),(-q,4.75),(-4.75,q)]; H=[(x*.84,y*.84) for x,y in O]; poly([(-6,-6),(6,-6),(6,6),(-6,6)],-.3,.35,I,.1,[H]); tube([(x,y,.36) for x,y in H],.11,B,cyc=True,smooth=False)
+    for a in range(4): X,Y=4.35*math.cos(a*math.pi/2+math.pi/4)*1.27,4.35*math.sin(a*math.pi/2+math.pi/4)*1.27; ball(X*.93,Y*.93,.35,.32,B)
 sun((-.3,-.9),2.2,(1,.93,.82)); render(f'/tmp/work/ui/f_{W}.png')

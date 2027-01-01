@@ -41,10 +41,13 @@ RL.batch = function (L, mat, name, CH, shadow) { // one instanced draw per model
     im.computeBoundingSphere(); im.castShadow = shadow(k); im.receiveShadow = true; im.matrixAutoUpdate = false; im.userData.noMerge = true; im.name = k; grp.add(im); }
   return grp;
 };
+// the walls' shadow comes from plain slabs, so the carved stones are drawn once and not twice
+RL.shade = function (grp, L) { const g = this.slab || (this.slab = new THREE.BoxGeometry(4, 3.4, 0.6).translate(0, 1.7, -0.3)), m = this.ghost || (this.ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })), im = new THREE.InstancedMesh(g, m, L.length), o = new THREE.Object3D();
+  L.forEach((d, i) => { o.position.set(d.x, 0, d.z); o.rotation.set(0, d.rot || 0, 0); o.scale.set(d.half ? 0.5 : 1, 1, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.computeBoundingSphere(); im.castShadow = true; im.matrixAutoUpdate = false; im.userData.noMerge = true; im.name = 'wallshade'; grp.add(im); };
 DWALLS.attach = function (z) {
   if (!z.group || z._dwOn || !z._dwMesh || !RL.ok) return; const b = z._dpBlk || []; for (const i of b) z.grid[i] = 1; let list; try { list = this.plan(z); } finally { for (const i of b) z.grid[i] = 0; } if (!list.length) return; z._dwOn = true;
   const old = z._dwMesh, og = old.geometry, top = og.groups.find(q => q.materialIndex === 1); if (top) { og.clearGroups(); og.addGroup(top.start, top.count, 1); old.position.y = 0.02; } // only the dark caps of the old blocks stay
-  z.group.add(RL.batch(list, RL.mat(RL.theme(z.id)), 'dwalls', 26, () => true));
+  z.group.add(RL.batch(list, RL.mat(RL.theme(z.id)), 'dwalls', 26, () => false)); RL.shade(z.group, list);
 };
 
 // ---- 2. furniture: the planner of j54 chooses the spots, the place chooses the things ----

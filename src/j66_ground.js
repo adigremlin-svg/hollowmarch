@@ -10,7 +10,7 @@ const GTEX = {
     town: ['cobble', '#c4b8a8', 5], saltreach: ['cobble', '#e2dcd2', 5], stillhold: ['cobble', '#b4b8a8', 5], emberfall: ['cobble', '#c0a898', 5], lastlight: ['cobble', '#bcc8d4', 5],
     wild: ['moss', '#fffaf0', 6], barrens: ['salt', '#aaa192', 7], weald: ['mud', '#d4d2c4', 6], steppe: ['basalt', '#b0a29c', 7], rimefold: ['frost', '#98a2b0', 6],
     forge1: ['basalt', '#9a8c86', 7], forge2: ['basalt', '#9a8c86', 7], pyre: ['basalt', '#a89890', 7],
-    // v119: Adrian's Meshy dungeon floors for Acts I-III
+    // dungeon floors
     oss1: ['crypt', '#e0d8cc', 6, 1.25], oss2: ['crypt', '#d8d0c2', 6, 1.25], sanctum: ['crypt', '#d8d0bc', 6, 1.25], vault: ['crypt', '#d0ccc8', 6, 1.2],
     chapel: ['cave', '#d8e4e8', 6, 1.6], cloister1: ['cave', '#e0e8d4', 6, 1.6], cloister2: ['cave', '#d8e0cc', 6, 1.6], apex: ['cave', '#e0e0d8', 6, 1.6],
     glass1: ['glass', '#8a909e', 8], glass2: ['glass', '#848a98', 8], throne: ['glass', '#8c90a4', 8],

@@ -108,28 +108,28 @@ const GRND = {
     const sm = t => t * t * (3 - 2 * t); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, w = 0, am = 1; for (const [k, v] of g) { const u = x / N * k, q = y / N * k, i = Math.floor(u), j = Math.floor(q), f = sm(u - i), h = sm(q - j), at = (I, J) => v[(J % k) * k + I % k]; s += am * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - h) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * h); w += am; am *= 0.55; }
       const n = clamp((s / w - 0.5) * 1.9 + 0.5, 0, 1) * 255, o = (y * N + x) * 4; a[o] = a[o + 1] = a[o + 2] = n; a[o + 3] = 255; }
     const t = new THREE.DataTexture(a, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return this.noise = t; },
-  skin(m, id) {
-    if (!m || m.userData.grnd) return; m.userData.grnd = 1; const p = this.Z[id] || this.Z.def, U = { gN: { value: this.tex() }, gP: { value: new THREE.Vector4(...p) } }, prev = m.onBeforeCompile;
+  skin(m, id, laid) { // laid = a floor with a pattern, which must not be mixed with a turned copy of itself
+    if (!m || m.userData.grnd) return; m.userData.grnd = 1; const p = this.Z[id] || this.Z.def, U = { gN: { value: this.tex() }, gP: { value: new THREE.Vector4(...p) }, gS: { value: laid ? 1 : 0 } }, prev = m.onBeforeCompile;
     m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); Object.assign(sh.uniforms, U);
       sh.vertexShader = 'varying vec3 vGw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vGw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'varying vec3 vGw; uniform sampler2D gN; uniform vec4 gP; float gWet, gH;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      sh.fragmentShader = 'varying vec3 vGw; uniform sampler2D gN; uniform vec4 gP; uniform float gS; float gWet, gH, gB;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         vec2 gu = vMapUv; vec4 ga = texture2D(map, gu), gb = texture2D(map, mat2(0.829, -0.559, 0.559, 0.829) * gu * 0.83 + vec2(0.37, 0.61));
         vec3 gn = texture2D(gN, vGw.xz * 0.021).rgb; float g1 = gn.r, g2 = texture2D(gN, vGw.zx * 0.0083 + 0.31).r;
         const vec3 LW = vec3(0.3, 0.59, 0.11); float la = dot(ga.rgb, LW), lb = dot(gb.rgb, LW);
-        float gk = smoothstep(-0.14, 0.14, g1 - 0.5 + (lb - la) * 0.35);
-        vec3 gc = mix(ga.rgb, gb.rgb, gk); gH = mix(la, lb, gk);
+        float gk = gS > 0.5 ? 0.0 : smoothstep(-0.14, 0.14, g1 - 0.5 + (lb - la) * 0.35);
+        vec3 gc = mix(ga.rgb, gb.rgb, gk); gH = mix(la, lb, gk); gB = gS > 0.5 ? dot(texture2D(map, gu, 1.7).rgb, LW) : gH;
         gc = mix(vec3(gH), gc, gP.x) * gP.y; gc = max(vec3(0.0), (gc - 0.16) * gP.z + 0.16);
         gc *= mix(0.5, 1.22, smoothstep(0.22, 0.72, g2)) * mix(0.82, 1.1, g1);
         gWet = smoothstep(0.62, 0.82, g2 * 0.55 + g1 * 0.45 - gH * 0.25) * gP.w; gc *= 1.0 - 0.45 * gWet;
         diffuseColor.rgb *= gc;`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.5, gWet * (1.0 - gH * 0.6));')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition); float hx = dFdx(gH), hy = dFdy(gH); vec3 r1 = cross(py, normal), r2 = cross(normal, px); float dt = dot(px, r1); vec3 gr = sign(dt) * (hx * r1 + hy * r2);
+        { vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition); float hx = dFdx(gB), hy = dFdy(gB); vec3 r1 = cross(py, normal), r2 = cross(normal, px); float dt = dot(px, r1); vec3 gr = sign(dt) * (hx * r1 + hy * r2);
           normal = normalize(abs(dt) * normal + gr * 0.16 * (1.0 - gWet * 0.8)); }`); };
     m.customProgramCacheKey = () => 'grnd131'; m.needsUpdate = true;
   },
 };
-buildZone = wrap(buildZone, function (orig, z) { orig(z); try { const m = GTEX.mats[z.id], S = z._tw || z.id; if (m) GRND.skin(m, S); if (z._tw) z.group.traverse(o => { const q = o.isMesh && o.material; if (q && q.isMeshStandardMaterial && q.alphaMap && q.map && q.transparent && !q.normalMap && q.roughness > 0.8) GRND.skin(q, S); }); } catch (e) { console.warn('ground skin', e); } });
+buildZone = wrap(buildZone, function (orig, z) { orig(z); try { const m = GTEX.mats[z.id], S = z._tw || z.id; if (m) GRND.skin(m, S, /^(glass|crypt)$/.test((GTEX.Z[z.id] || [''])[0])); if (z._tw) z.group.traverse(o => { const q = o.isMesh && o.material; if (q && q.isMeshStandardMaterial && q.alphaMap && q.map && q.transparent && !q.normalMap && q.roughness > 0.8) GRND.skin(q, S); }); } catch (e) { console.warn('ground skin', e); } });
 // ---- 3. light and colour ----
 { const S = (id, o) => { if (ZONE_LIGHT[id]) Object.assign(ZONE_LIGHT[id], o); };
   S('town', { hemi: [0x8a90ac, 0x3a2e24, 1.95], sun: [0xc2caea, 2.4], fog: [0x0a0c14, 0.019] });
