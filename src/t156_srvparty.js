@@ -5,7 +5,7 @@ const fails = []; const check = (name, ok, info) => { console.log((ok ? 'ok   ' 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const ctx = await b.newContext({ viewport: { width: 900, height: 600 } }); const errs = [];
+  const ctx = await b.newContext({ viewport: { width: +(process.env.W || 900), height: +(process.env.H || 600) } }); const errs = [];
   await ctx.addInitScript(() => { try { localStorage.setItem('hollowmarch_netlocal', '1'); localStorage.setItem('hollowmarch_online', '1'); } catch (e) { } });
   await ctx.route('**/*', async r => { const u = r.request().url();
     if (u.includes('cdn.jsdelivr.net/npm/three@0.160.0/')) return r.fulfill({ path: path.join(THREE, u.split('three@0.160.0/')[1]), contentType: 'application/javascript' });
@@ -34,6 +34,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const ra = await A.evaluate(() => ({ z: __G.zone.id, dead: __G.player.dead, role: __NET.NET.role, auto: !!__NET.NET.auto, pup: __NET.NET.puppets.size }));
   check('rise beside the friend keeps the shared map', ra.z === 'wild' && !ra.dead && ra.role === 'guest', JSON.stringify(ra));
   // a boss on the server map shows twin sigils to both players
+  // Bogdan was just revived at half life and Vharra's first blow can kill a hero of 82 life before the sigils are reached: shield both first
+  for (const q of [A, B]) await q.evaluate(() => { __PTY.PTY.inv = __G.time + 120; });
   await W.evaluate(p => { const b = __spawn(__G.zone, 'matriarch', p.x + 6, p.z, 20); b.state = 'chase'; b.aggro = 40; b.life = Math.round(b.maxLife * 0.9); b._sigT = 0.1; window.__boss = b; }, pos);
   let sig = null; for (let i = 0; i < 20 && !sig; i++) { await wait(700); sig = await W.evaluate(() => { const S = __PTY.PTY.sig; return S ? { a: S.a, b: S.b } : null; }); }
   check('server raises sigils', !!sig, JSON.stringify(sig)); await wait(1500);
