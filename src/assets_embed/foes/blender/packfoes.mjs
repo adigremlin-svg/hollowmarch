@@ -1,0 +1,11 @@
+// raw creature GLBs from Blender -> slim GLBs for the game (quantized, meshopt)
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { resample, quantize, reorder } from '@gltf-transform/functions'; import { EXTMeshoptCompression } from '@gltf-transform/extensions'; import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'; import fs from 'fs';
+const [inp, out, ...only] = process.argv.slice(2); await MeshoptEncoder.ready; await MeshoptSimplifier.ready; fs.mkdirSync(out, { recursive: true }); const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }); let sum = 0;
+for (const f of fs.readdirSync(inp).filter(f => f.endsWith('.glb'))) { const k = f.slice(0, -4); if (only.length && !only.includes(k)) continue; const d = await io.read(`${inp}/${f}`);
+  await d.transform(resample({ tolerance: 1e-3 }), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 12, quantizeWeight: 8 }));
+  // behind the full triangles the index also holds a coarse set of about a quarter: the game draws only that into the shadow map
+  const pr = d.getRoot().listMeshes()[0].listPrimitives()[0], ia = pr.getIndices(), I = new Uint32Array(ia.getArray()), pa = pr.getAttribute('POSITION'), P = new Float32Array(pa.getCount() * 3), e = []; for (let i = 0; i < pa.getCount(); i++) { pa.getElement(i, e); P.set(e, i * 3); }
+  const want = Math.round(Math.min(900, I.length / 3 * 0.28)) * 3; let [S] = MeshoptSimplifier.simplify(I, P, 3, want, 0.08); if (S.length > want * 1.3 || S.length < want * 0.5) [S] = MeshoptSimplifier.simplifySloppy(I, P, 3, null, want, 1);
+  const J = new Uint16Array(I.length + S.length); J.set(I); J.set(S, I.length); ia.setArray(J); const sc = d.getRoot().listScenes()[0]; sc.setExtras({ ...sc.getExtras(), n: I.length }); if (process.env.V) console.log(k, I.length / 3, S.length / 3);
+  d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); await io.write(`${out}/${f}`, d); const s = fs.statSync(`${out}/${f}`).size; sum += s; console.log(k, Math.round(s / 1024)); }
+console.log('TOTAL KB', Math.round(sum / 1024));
