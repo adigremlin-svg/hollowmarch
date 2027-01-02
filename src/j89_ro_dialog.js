@@ -98,7 +98,7 @@ const RO3 = {
 "The altar's hunger fades, unfed.": "Foamea altarului se stinge, nepotolită.",
 "The altar is sated. Its blessing quickens your growth (+50% experience for 3 minutes).": "Altarul e sătul. Binecuvântarea lui te face să crești mai repede (+50% experiență timp de 3 minute).",
 "Defend the Caravan": "Apără caravana", "The Cursed Altar": "Altarul blestemat",
-"Cinderkit flits back to your side.": "Cinderkit zboară înapoi lângă tine.",
+"Cinderkit trots back to your side.": "Cinderkit vine în fugă lângă tine.",
 "Cinderkit curls up to sleep in your pack.": "Cinderkit se ghemuiește să doarmă în rucsac.",
 "The leviathan shape slips away.": "Forma de leviatan dispare.",
 "Tap glowing items on the ground to pick them up. The Loot button shows their names.": "Atinge itemele care strălucesc pe jos ca să le iei. Butonul Loot le arată numele.",

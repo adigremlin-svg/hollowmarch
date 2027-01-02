@@ -522,5 +522,37 @@ def x_bridge():  # 2 m of stone bridge, 6 m wide, along X
     for q in(-1,1): b.box(0,q*2.78,0,2.0,.46,.5,'ashlar',.45,bev=.03); b.box(0,q*2.78,.5,2.02,.56,.13,'ashlar',.65,bev=.03); b.box(-.72,q*2.78,0,.5,.62,.92,'ashlar',.55,bev=.04); b.spike(-.72,q*2.78,.9,.4,.09,'iron',.5)
     return b
 
-ORDER=[n for n in list(globals()) if n[:2] in('q_','d_','l_','j_','x_') or n[:3] in('wc_','wg_','wm_','wf_','wr_')]
+# ---- v144: what the light of the shrines stands on, and the gulls of Saltreach
+def shardy(b,x,y,z,h,r,rz=0,rx=0,ry=0,sh=.8,mat='plaster',seg=6,k=.34):
+    """a grown crystal: an uneven six-sided prism with a cut point at both ends"""
+    with b.push(TR(x,y,z)@RZ(rz)@RY(ry)@RX(rx)):
+        V=[];F=[]; q=[b.r.uniform(.84,1.14) for _ in range(seg)]; L=[(-.5,.02,0),(-.5+k*.72,.86,.03),(.5-k*1.25,1,0),(.5,.03,.10)]
+        for i,(u,t,o) in enumerate(L): V+=[(r*t*q[j]*math.cos(j/seg*math.tau)+o*r,r*t*q[j]*math.sin(j/seg*math.tau),h*(u+(b.r.uniform(-.045,.045) if i in(1,2) else 0))) for j in range(seg)]
+        for i in range(3):
+            for j in range(seg): F.append((i*seg+j,i*seg+(j+1)%seg,(i+1)*seg+(j+1)%seg,(i+1)*seg+j))
+        for f in F: b.raw([V[n] for n in f],[(0,1,2,3)],mat,max(.3,min(1,sh+b.r.uniform(-.28,.2))))
+def y_cry():  # the crystal over a shrine: one great stone with splinters grown out of its waist, held by two gilded bands
+    b=B('y_cry',(.9,.9)); shardy(b,0,0,0,1.06,.235,.2)
+    for i in range(5): a=i/5*math.tau+.3; shardy(b,.19*math.cos(a),.19*math.sin(a),-.10+.05*(i%2),.50-.06*(i%3),.082,a,0,.50,.7,seg=5)
+    for z,r in ((-.17,.262),(.07,.268)): b.lathe([(r,0),(r+.035,.022),(r,.05)],12,'gilt',.8,z=z,cap=False)
+    [b.spike(.27*math.cos(a),.27*math.sin(a),.09,.13,.022,'gilt',.75) for a in [i/6*math.tau for i in range(6)]]; return b
+def y_gem():  # the small light on each stone of a wayshrine: a cut gem in a claw
+    b=B('y_gem',(.3,.3)); b.lathe([(.01,-.17),(.115,-.02),(.115,.03),(.07,.10),(.0,.115)],8,'plaster',.85); b.lathe([(.05,-.19),(.13,-.06),(.135,-.03)],8,'gilt',.7,cap=False)
+    for i in range(4): a=i/4*math.tau+.39; b.beam((.10*math.cos(a),.10*math.sin(a),-.10),(.118*math.cos(a),.118*math.sin(a),.07),.022,None,'gilt',.85)
+    return b
+def y_gull():  # body of a gull, 62 cm from bill to tail, looking to -Y
+    b=B('y_gull',(.4,.8)); P=[(-.34,.006,.0),(-.27,.046,.012),(-.20,.062,.018),(-.12,.070,.006),(0,.098,-.01),(.14,.082,-.006),(.24,.044,.004),(.30,.02,.01)]; n=8; V=[(r*math.cos(j/n*math.tau)*1.02,y,z+r*math.sin(j/n*math.tau)*.92) for y,r,z in P for j in range(n)]
+    for i in range(len(P)-1):
+        for j in range(n): f=[i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n]; up=math.sin((j+.5)/n*math.tau); b.raw([V[q] for q in f],[(0,1,2,3)],'snow' if up<.3 or i<3 else 'bone',.95 if up>-.4 else .6)
+    b.raw([(.016,-.32,.012),(-.016,-.32,.012),(0,-.32,-.012),(0,-.42,-.008)],[(0,1,3),(1,2,3),(2,0,3)],'gilt',.95); [ball(b,q*.043,-.285,.030,.010,'iron',.1,5) for q in(-1,1)]
+    for q in (-2,-1,0,1,2): b.raw([(q*.016-.02,.25,.012),(q*.016+.02,.25,.012),(q*.05+.028,.43-.018*abs(q),.006),(q*.05-.028,.43-.018*abs(q),.006)],[(0,1,2,3),(3,2,1,0)],'snow',.9)
+    return b
+def feathers(b,x0,x1,n,y0,l0,l1,sweep,mat,sh,z=0,dx=.0):
+    for i in range(n):
+        t=(i+.5)/n; w=(x1-x0)/n; x=x0+(x1-x0)*t; l=l0+(l1-l0)*t; e=x+dx*(t+.2); ya=y0+sweep*t; zz=z+.004*(i%2); c=[(x-w*.62,ya,zz+.012),(x+w*.62,ya,zz+.012),(e+w*.45,ya+l,zz-.012),(e,ya+l+w*.35,zz-.014),(e-w*.45,ya+l,zz-.012)]; b.raw(c,[(0,1,2,3,4),(4,3,2,1,0)],mat if not callable(mat) else mat(t),sh if not callable(sh) else sh(t))
+def y_gulla():  # inner wing, from the shoulder out along +X
+    b=B('y_gulla',(.6,.4)); b.raw([(0,-.13,.0),(.44,-.17,.0),(.44,-.05,.03),(0,-.02,.035),(.44,-.05,-.008),(0,-.02,-.012)],[(0,1,2,3),(5,4,1,0),(1,4,2)],'bone',.9); feathers(b,0,.45,6,-.05,.24,.25,-.03,'bone',.78); feathers(b,0,.45,6,-.07,.13,.13,-.03,'snow',.95,.014); return b
+def y_gullb():  # outer wing, dark at the tip
+    b=B('y_gullb',(.8,.4)); b.raw([(0,-.17,0),(.34,-.09,0),(.66,.10,0),(.34,-.01,.022),(0,-.05,.03),(0,-.05,-.008)],[(0,1,3,4),(1,2,3),(5,3,1,0),(3,2,1)],'bone',.92); feathers(b,0,.56,8,-.05,.25,.20,.11,lambda t:'bone' if t<.62 else 'iron',lambda t:.78 if t<.62 else .12,0,.20); feathers(b,0,.42,5,-.07,.12,.11,.07,'snow',.95,.014); return b
+ORDER=[n for n in list(globals()) if n[:2] in('q_','d_','l_','j_','x_','y_') or n[:3] in('wc_','wg_','wm_','wf_','wr_')]
 ORDER=[n for n in ORDER if callable(globals()[n])]

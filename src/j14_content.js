@@ -392,7 +392,7 @@ function spawnPet() { if (G.pet) { scene.remove(G.pet.mesh); G.pet = null; } con
   for (const s of [-1, 1]) { const e = mk(geo('petE', () => new THREE.ConeGeometry(0.05, 0.16, 5)), M('petM', { color: '#ffd080', emissive: '#ff7a20', ei: 2.4 }), g, s * 0.08, 0.15, 0); e.rotation.z = -s * 0.4; }
   for (const s of [-1, 1]) mk(geo('petEye', () => new THREE.SphereGeometry(0.025, 6, 6)), M('petEye', { color: '#200a00' }), g, s * 0.055, 0.03, 0.13);
   glowSprite(0xff8a30, 1.2, g).material.opacity = 0.75; g.position.set(p.x + 1, 1.2, p.z); scene.add(g); G.pet = { mesh: g, x: p.x + 1, z: p.z, t: 0, target: null }; }
-function togglePet() { const p = G.player; if (!p) return; p.petOn = !p.petOn; if (p.petOn) spawnPet(); else if (G.pet) { scene.remove(G.pet.mesh); G.pet = null; } toast(p.petOn ? 'Cinderkit flits back to your side.' : 'Cinderkit curls up to sleep in your pack.', '#ffb060'); AudioSys.play('click'); }
+function togglePet() { const p = G.player; if (!p) return; p.petOn = !p.petOn; if (p.petOn) spawnPet(); else if (G.pet) { scene.remove(G.pet.mesh); G.pet = null; } toast(p.petOn ? 'Cinderkit trots back to your side.' : 'Cinderkit curls up to sleep in your pack.', '#ffb060'); AudioSys.play('click'); }
 function petWants(L) { if (L.petSkip) return false; if (L.gold) return true; const it = L.it; if (!it) return false; const B = BASES[it.base]; return B.slot === 'potion' || it.base === 'scroll' || it.base === 'key'; }
 function updatePet(dt) {
   const P = G.pet, p = G.player; if (!P || !p) return; P.t += dt;
