@@ -87,7 +87,7 @@ const FOE = {
     } else {
       rig.atk = null; let want = 'Idle', ts = 1;
       if (mv) {
-        if (D.rig === 'human') { const w = 1.75 * h / 1.9, r = 4.3 * h / 1.9, run = (S.Run || 'Run') === 'Run' && v > w * 1.55; want = run ? 'Run' : S.Walk || 'Walk'; ts = want === 'Idle' ? 1 : clamp(v / (run ? r : w), 0.55, 1.9); }
+        if (D.rig === 'human') { const V = rig.mvs ? rig.mvs.v : [1.75, 4.3], w = V[0] * h / 1.9, r = V[1] * h / 1.9, run = (S.Run || 'Run') === 'Run' && v > w * 1.55; want = run ? 'Run' : S.Walk || 'Walk'; ts = want === 'Idle' ? 1 : clamp(v / (run ? r : w), 0.55, 1.9); }
         else { const r = D.run || 3, run = v > r * 0.7 && this.act(rig, 'Run'); want = run ? 'Run' : 'Walk'; ts = clamp(v / (run ? r : r * 0.45), 0.55, 1.9); }
       } else if (!D.boss && ((st.hurt > 0.5 && rig.cur !== 'Hit') || (rig.cur === 'Hit' && rig.act.Hit && rig.act.Hit.isRunning()))) want = 'Hit';
       this.go(rig, want); const a = rig.act[rig.cur]; if (a && mv) a.timeScale = ts; else if (a && want === 'Hit') a.timeScale = 1.5;
